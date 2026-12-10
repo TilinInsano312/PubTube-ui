@@ -1,22 +1,33 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Activity, Bell, CalendarClock, Grid2X2, LibraryBig, Play, Plus, RefreshCw, Settings2 } from '@lucide/vue'
 import DashboardView from '../dashboard/DashboardView.vue'
+import PublicationsScreen from '../publications/components/PublicationsScreen.vue'
+import SessionMenu from '../session/components/SessionMenu.vue'
+import { useSession } from '../session/useSession'
 import LibraryScreen from './components/LibraryScreen.vue'
 import MetadataEditorScreen from './components/MetadataEditorScreen.vue'
 import UploadScreen from './components/UploadScreen.vue'
 import { uploadVideo } from './api/content.api'
 import type { LibraryItem } from './data/library.fixtures'
 
-type Screen = 'library' | 'editor' | 'upload'
-type ModuleView = 'studio' | 'module4' | 'activity'
+type Screen = 'library' | 'editor' | 'upload' | 'publications'
 const screen = ref<Screen>('library')
 const moduleView = ref<ModuleView>('studio')
 const demoItem = ref<LibraryItem | null>(null)
 const contentId = ref<string | null>(null)
+const publishId = ref<string | null>(null)
 const libraryKey = ref(0)
 
-const pageLabel = computed(() => ({ library: 'Biblioteca', editor: 'Editar metadatos', upload: 'Subir video' })[screen.value])
+const pageLabel = computed(() => ({ library: 'Biblioteca', editor: 'Editar metadatos', upload: 'Subir video', publications: 'Publicaciones' })[screen.value])
+
+const { restoreSession } = useSession()
+onMounted(() => { void restoreSession() })
+
+function showPublications(id: string | null = null): void {
+  publishId.value = id
+  screen.value = 'publications'
+}
 
 function showLibrary(): void {
   moduleView.value = 'studio'
@@ -67,11 +78,12 @@ function openEditorById(): void {
       <div class="studio-workspace">
         <header class="studio-topbar">
           <div class="product-heading"><strong>PubTube Studio</strong><p>Consola editorial de automatización y orquestación de video</p></div>
-          <div class="topbar-actions"><button class="topbar-icon" type="button" aria-label="Actualizar biblioteca" :disabled="screen !== 'library'" @click="libraryKey++"><RefreshCw :size="18" /></button><button class="topbar-icon" type="button" aria-label="Notificaciones no disponibles" title="Notificaciones no disponibles en esta versión" disabled><Bell :size="18" /></button><button class="button button-primary" type="button" @click="startUpload"><Plus :size="17" /> Nuevo video</button><span class="module-avatar top-avatar" role="img" aria-label="Módulo 1">M1</span></div>
+          <div class="topbar-actions"><button class="topbar-icon" type="button" aria-label="Actualizar biblioteca" :disabled="screen !== 'library'" @click="libraryKey++"><RefreshCw :size="18" /></button><button class="topbar-icon" type="button" aria-label="Notificaciones no disponibles" title="Notificaciones no disponibles en esta versión" disabled><Bell :size="18" /></button><button class="button button-primary" type="button" @click="startUpload"><Plus :size="17" /> Nuevo video</button><SessionMenu /></div>
         </header>
         <main class="studio-content" :aria-label="pageLabel">
           <LibraryScreen v-if="screen === 'library'" :key="libraryKey" @open-demo="openDemo" @edit-by-id="openEditorById" />
-          <MetadataEditorScreen v-else-if="screen === 'editor'" :initial-content-id="contentId" :demo-item="demoItem" @back="showLibrary" @upload="startUpload" />
+          <MetadataEditorScreen v-else-if="screen === 'editor'" :initial-content-id="contentId" :demo-item="demoItem" @back="showLibrary" @upload="startUpload" @track-publication="showPublications" />
+          <PublicationsScreen v-else-if="screen === 'publications'" :initial-publish-id="publishId" />
           <UploadScreen v-else :upload-file="uploadVideo" @back="showLibrary" @open-content="openContent" />
         </main>
       </div>

@@ -1,9 +1,24 @@
 export interface ApiErrorBody {
   statusCode?: number
   error?: string
+  /** Sobre de error del Módulo 3: `{ status: "error", code, message }`. */
+  code?: string
   message?: string | string[]
   existingContentId?: string
   [key: string]: unknown
+}
+
+type AccessTokenProvider = () => string | null
+
+let accessTokenProvider: AccessTokenProvider | null = null
+
+/**
+ * Registra de dónde sale el JWT de la sesión. Cuando hay token, cada
+ * petición lleva `Authorization: Bearer`, salvo que la llamada ya traiga
+ * su propio encabezado. El token vive en memoria (ADR-0009 del Módulo 3).
+ */
+export function setAccessTokenProvider(provider: AccessTokenProvider | null): void {
+  accessTokenProvider = provider
 }
 
 export class ApiError extends Error {
@@ -22,7 +37,7 @@ export class ApiError extends Error {
   }
 
   get code(): string | undefined {
-    return this.body.error
+    return this.body.error ?? this.body.code
   }
 }
 
@@ -44,6 +59,10 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   headers.set('x-correlation-id', correlationId())
   if (init.body && !headers.has('content-type')) {
     headers.set('content-type', 'application/json')
+  }
+  const accessToken = accessTokenProvider?.()
+  if (accessToken && !headers.has('authorization')) {
+    headers.set('authorization', `Bearer ${accessToken}`)
   }
 
   const response = await fetch(backendUrl(path), { ...init, headers })

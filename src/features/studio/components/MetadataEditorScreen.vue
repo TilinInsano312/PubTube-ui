@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { AlertCircle, CalendarClock, Check, Clock3, Eye, FileVideo2, History, Plus, Upload, X } from '@lucide/vue'
+import { AlertCircle, Check, Eye, FileVideo2, History, Plus, Upload, X } from '@lucide/vue'
 import { ApiError } from '../../../shared/api/http'
+import ScheduleCard from '../../publications/components/ScheduleCard.vue'
 import { getContentHistory, getMetadataVersion, updateMetadata, type ContentMetadata, type VideoVisibility } from '../api/content.api'
 import { formatFileSize, type LibraryItem } from '../data/library.fixtures'
 
@@ -13,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   back: []
   upload: []
+  trackPublication: [publishId: string]
 }>()
 
 const contentId = ref('')
@@ -29,8 +31,8 @@ const saving = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
 const tagError = ref('')
-const scheduledDate = ref('')
-const scheduledTime = ref('12:00')
+/** contentId que el Módulo 1 confirmó que existe. Solo ese se puede programar. */
+const loadedContentId = ref<string | null>(null)
 const fileInputId = 'content-id'
 
 const isDemo = computed(() => demoMode.value)
@@ -38,6 +40,13 @@ const isHistoricalVersion = computed(() => currentVersion.value !== null && curr
 const latestVersion = computed(() => history.value[0]?.version ?? null)
 const titleValid = computed(() => title.value.trim().length > 0 && title.value.length <= 100)
 const descriptionValid = computed(() => description.value.length <= 5000)
+const scheduleBlockedReason = computed(() => {
+  if (isDemo.value) return 'Este elemento es de demostración. Carga un contenido real para programarlo.'
+  if (loading.value) return 'Cargando el contenido…'
+  if (!loadedContentId.value) return 'Carga un contenido real por su ID para programarlo.'
+  if (latestVersion.value === null) return 'Guarda los metadatos antes de programar: YouTube los necesita para publicar.'
+  return null
+})
 const canSave = computed(() => !isDemo.value && Boolean(contentId.value.trim()) && titleValid.value && descriptionValid.value && !saving.value && !loading.value && !isHistoricalVersion.value)
 
 function fill(metadata: ContentMetadata | null): void {
@@ -70,6 +79,7 @@ async function loadContent(id = contentId.value): Promise<void> {
   }
   contentId.value = normalizedId
   demoMode.value = false
+  loadedContentId.value = null
   loading.value = true
   errorMessage.value = ''
   successMessage.value = ''
@@ -78,6 +88,7 @@ async function loadContent(id = contentId.value): Promise<void> {
     const result = await getContentHistory(normalizedId)
     history.value = result.historial
     fill(result.metadata)
+    loadedContentId.value = normalizedId
     if (!result.metadata) successMessage.value = 'El video existe, pero todavía no tiene metadatos. Completa el formulario para crear la primera versión.'
   } catch (error) {
     history.value = []
@@ -91,6 +102,7 @@ async function loadContent(id = contentId.value): Promise<void> {
 function switchToRealContent(): void {
   demoMode.value = false
   contentId.value = ''
+  loadedContentId.value = null
   history.value = []
   currentVersion.value = null
   fill(null)
@@ -160,6 +172,7 @@ function formatVersionDate(value: string): string {
 watch(
   () => [props.initialContentId, props.demoItem] as const,
   ([nextId, demo]) => {
+    loadedContentId.value = null
     if (demo) loadDemo(demo)
     else if (nextId) { contentId.value = nextId; void loadContent(nextId) }
     else { demoMode.value = false; contentId.value = ''; history.value = []; fill(null) }
@@ -218,7 +231,7 @@ watch(
       <aside class="editor-aside">
         <section class="file-card"><div class="file-heading"><span class="file-icon"><FileVideo2 :size="22" /></span><div><strong>{{ demoItem?.filename || 'Información del archivo' }}</strong><small v-if="demoItem">{{ formatFileSize(demoItem.sizeBytes) }} · datos de demostración</small><small v-else-if="contentId">ID: {{ contentId }}</small><small v-else>Se muestra al cargar contenido real</small></div></div><button class="preview-button" type="button" disabled :title="'El backend no expone una URL de vista previa.'"><Eye :size="16" /> Vista previa no disponible</button><p>La API consultada no incluye nombre, tamaño ni URL de reproducción.</p></section>
 
-        <section class="schedule-card"><header><CalendarClock :size="20" /><h2>Programar publicación</h2></header><span class="not-ready"><span></span> Programación no disponible</span><p>La programación existe parcialmente en servicios internos, pero el backend aún no ofrece un endpoint HTTP para guardarla.</p><label>Fecha<input v-model="scheduledDate" type="date" disabled /></label><label>Hora<input v-model="scheduledTime" type="time" disabled /></label><div class="schedule-warning"><Clock3 :size="16" /> Esta fecha es solo una referencia visual; no se enviará ni persistirá.</div><button class="button button-primary schedule-action" type="button" disabled>Programar publicación</button><small>Primero guarda los metadatos cuando tengas un ID real.</small></section>
+        <ScheduleCard :content-id="loadedContentId" :blocked-reason="scheduleBlockedReason" @track="emit('trackPublication', $event)" />
       </aside>
     </div>
   </div>
@@ -231,11 +244,10 @@ watch(
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 10px 15px; border-radius: var(--radius-md); border: 1px solid transparent; font-weight: var(--font-weight-semibold); cursor: pointer; }.button-primary { background: var(--color-action-primary); color: white; }.button-primary:disabled { opacity: .55; cursor: not-allowed; }.button-secondary { color: var(--color-text-primary); background: var(--color-background-surface); border-color: var(--color-border-default); }
 .notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); font-size: var(--font-size-small); }.notice svg { flex: 0 0 auto; }.notice-info { color: var(--color-status-info-text); background: var(--color-status-info-soft); }.notice-success { color: var(--color-status-success-text); background: var(--color-status-success-soft); }.notice-error { color: var(--color-status-danger-text); background: var(--color-status-danger-soft); }
 .content-id-bar { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--color-border-default); background: var(--color-background-surface); border-radius: var(--radius-md); }.content-id-bar label { color: var(--color-text-secondary); font-size: var(--font-size-small); }.content-id-bar input { flex: 1; min-width: 120px; border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); padding: 9px 10px; }.content-id-bar .text-button { white-space: nowrap; }
-.editor-grid { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(290px,.9fr); align-items: start; gap: 16px; }.editor-main,.editor-aside { display: grid; gap: 14px; min-width: 0; }.form-card,.history-card,.file-card,.schedule-card { background: var(--color-background-surface); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); overflow: hidden; }.form-section { display: grid; gap: 8px; padding: 17px 19px; border-bottom: 1px solid var(--color-border-default); }.form-section label,.visibility-fieldset legend { font-weight: var(--font-weight-medium); }.field-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }.field-heading span,.field-help { color: var(--color-text-secondary); font-size: var(--font-size-caption); }.form-section input:not([type=radio]),.form-section textarea { border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 10px 11px; width: 100%; background: var(--color-background-surface); }.form-section textarea { resize: vertical; line-height: 1.5; }.field-help,.field-error { margin: 0; }.field-error { color: var(--color-status-danger-text); font-size: var(--font-size-caption); }.tag-field { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 5px 8px; }.tag-field input:not([type=radio]) { flex: 1 1 120px; width: auto; min-width: 80px; padding: 5px; border: 0; outline: 0; }.tag-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: var(--radius-sm); background: var(--color-action-primary-soft); color: var(--color-action-primary); font-size: var(--font-size-caption); }.tag-chip button { display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; }.add-tag { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 5px; background: transparent; color: var(--color-action-primary); cursor: pointer; }
+.editor-grid { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(290px,.9fr); align-items: start; gap: 16px; }.editor-main,.editor-aside { display: grid; gap: 14px; min-width: 0; }.form-card,.history-card,.file-card { background: var(--color-background-surface); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); overflow: hidden; }.form-section { display: grid; gap: 8px; padding: 17px 19px; border-bottom: 1px solid var(--color-border-default); }.form-section label,.visibility-fieldset legend { font-weight: var(--font-weight-medium); }.field-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }.field-heading span,.field-help { color: var(--color-text-secondary); font-size: var(--font-size-caption); }.form-section input:not([type=radio]),.form-section textarea { border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 10px 11px; width: 100%; background: var(--color-background-surface); }.form-section textarea { resize: vertical; line-height: 1.5; }.field-help,.field-error { margin: 0; }.field-error { color: var(--color-status-danger-text); font-size: var(--font-size-caption); }.tag-field { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 5px 8px; }.tag-field input:not([type=radio]) { flex: 1 1 120px; width: auto; min-width: 80px; padding: 5px; border: 0; outline: 0; }.tag-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: var(--radius-sm); background: var(--color-action-primary-soft); color: var(--color-action-primary); font-size: var(--font-size-caption); }.tag-chip button { display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; }.add-tag { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 5px; background: transparent; color: var(--color-action-primary); cursor: pointer; }
 .visibility-fieldset { border: 0; margin: 0; }.visibility-fieldset legend { padding: 0; }.visibility-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }.visibility-option { display: flex; align-items: flex-start; gap: 8px; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 11px 9px; cursor: pointer; }.visibility-option.selected { border-color: var(--color-action-primary); background: var(--color-action-primary-soft); }.visibility-option input { margin: 3px 0 0; accent-color: var(--color-action-primary); }.visibility-option span { display: grid; gap: 5px; }.visibility-option strong { font-weight: var(--font-weight-medium); }.visibility-option small { color: var(--color-text-secondary); font-size: var(--font-size-caption); line-height: 1.4; }
 .form-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 19px; }.form-footer div { display: grid; gap: 4px; color: var(--color-text-secondary); font-size: var(--font-size-small); }.form-footer small { font-size: var(--font-size-caption); }.history-card { padding: 16px 19px; }.history-card header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }.history-card h2 { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-heading-3); margin: 0; }.history-card h2 span { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }.history-list { list-style: none; margin: 12px 0 0; padding: 0; }.history-list li { display: grid; grid-template-columns: 110px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--color-border-default); }.history-list li.history-current { background: var(--color-action-primary-soft); }.history-list time,.history-list small { color: var(--color-text-secondary); font-size: var(--font-size-caption); }.history-list span { display: grid; gap: 3px; min-width: 0; }.history-list span strong { font-size: var(--font-size-small); }.history-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.history-empty { padding: 22px 0 5px; color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .file-card { padding: 16px; }.file-heading { display: flex; align-items: center; gap: 11px; }.file-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--radius-md); color: var(--color-action-primary); background: var(--color-action-primary-soft); }.file-heading div { display: grid; gap: 4px; min-width: 0; }.file-heading strong { overflow-wrap: anywhere; }.file-heading small,.file-card p { color: var(--color-text-secondary); font-size: var(--font-size-caption); }.file-card p { margin: 9px 0 0; }.preview-button { margin-top: 13px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-background-surface); color: var(--color-text-secondary); }.preview-button:disabled { cursor: not-allowed; opacity: .8; }
-.schedule-card { padding: 17px; }.schedule-card header { display: flex; align-items: center; gap: 9px; color: var(--color-action-primary); }.schedule-card h2 { color: var(--color-text-primary); font-size: var(--font-size-heading-3); margin: 0; }.not-ready { display: inline-flex; align-items: center; gap: 6px; margin: 13px 0 9px; color: var(--color-status-warning-text); background: var(--color-status-warning-soft); border-radius: var(--radius-full); padding: 5px 9px; font-size: var(--font-size-caption); }.not-ready span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }.schedule-card p,.schedule-card>small { color: var(--color-text-secondary); font-size: var(--font-size-small); line-height: 1.5; }.schedule-card label { display: block; margin-top: 10px; font-size: var(--font-size-small); }.schedule-card input { display: block; width: 100%; margin-top: 5px; padding: 9px; border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); background: var(--color-background-canvas); }.schedule-warning { display: flex; gap: 7px; margin: 12px 0; padding: 9px; color: var(--color-status-warning-text); background: var(--color-status-warning-soft); border-radius: var(--radius-sm); font-size: var(--font-size-caption); }.schedule-action { width: 100%; margin-bottom: 8px; }.schedule-card>small { display: block; text-align: center; font-size: var(--font-size-caption); }
 @media (max-width: 900px) { .editor-grid { grid-template-columns: minmax(0,1fr); }.editor-aside { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 640px) { .screen-title,.content-id-bar { align-items: stretch; flex-direction: column; }.screen-title { align-items: flex-start; }.editor-aside { grid-template-columns: 1fr; }.visibility-options { grid-template-columns: 1fr; }.form-footer { align-items: stretch; flex-direction: column; }.form-footer .button { width: 100%; }.history-list li { grid-template-columns: 1fr auto; }.history-list time { grid-column: 1 / -1; }.content-id-bar input { width: 100%; }.tag-field input:not([type=radio]) { flex-basis: 100%; }.screen-title .button { align-self: flex-start; } }
 </style>
