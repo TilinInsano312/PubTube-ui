@@ -1,0 +1,210 @@
+:root {
+  /* Color primitives: approved light design system */
+  --color-primary-50: #F5F0FF;
+  --color-primary-100: #EBE0FF;
+  --color-primary-200: #D8C4FF;
+  --color-primary-300: #BE9CFF;
+  --color-primary-400: #A173FA;
+  --color-primary-500: #8650F0;
+  --color-primary-600: #6D35D9;
+  --color-primary-700: #5827B5;
+  --color-primary-800: #451F8F;
+  --color-primary-900: #301568;
+
+  --color-ink: #1E1B2E;
+  --color-muted: #6B6880;
+  --color-border-strong: #8B87A0;
+  --color-border: #E7E4F0;
+  --color-canvas: #F7F5FB;
+  --color-surface: #FFFFFF;
+  --color-surface-sunken: #EFEBF8;
+
+  /* Semantic status primitives: blue is reserved for information. */
+  --color-info: #1675C1;
+  --color-info-soft: #E9F4FC;
+  --color-info-text: #115E96;
+
+  --color-success: #167B69;
+  --color-success-soft: #E7F6F1;
+  --color-success-text: #126B5B;
+
+  --color-warning: #A86212;
+  --color-warning-soft: #FFF4DF;
+  --color-warning-text: #8F5410;
+
+  --color-danger: #B34242;
+  --color-danger-soft: #FFF0EF;
+  --color-danger-text: #A33A3A;
+
+  /* Semantic text */
+  --color-text-primary: var(--color-ink);
+  --color-text-secondary: var(--color-muted);
+  --color-text-inverse: var(--color-surface);
+
+  /* Semantic surfaces */
+  --color-background-canvas: var(--color-canvas);
+  --color-background-surface: var(--color-surface);
+  --color-background-sunken: var(--color-surface-sunken);
+
+  /* Semantic borders */
+  --color-border-default: var(--color-border);
+
+  /* Semantic primary action */
+  --color-action-primary: var(--color-primary-600);
+  --color-action-primary-hover: var(--color-primary-700);
+  --color-action-primary-active: var(--color-primary-800);
+  --color-action-primary-content: var(--color-surface);
+  --color-action-primary-disabled: var(--color-border);
+  --color-action-primary-disabled-content: var(--color-muted);
+  --color-action-primary-soft: var(--color-primary-50);
+  --color-action-primary-soft-strong: var(--color-primary-100);
+
+  /* Semantic status API */
+  --color-status-info-solid: var(--color-info);
+  --color-status-info-soft: var(--color-info-soft);
+  --color-status-info-text: var(--color-info-text);
+
+  --color-status-success-solid: var(--color-success);
+  --color-status-success-soft: var(--color-success-soft);
+  --color-status-success-text: var(--color-success-text);
+
+  --color-status-warning-solid: var(--color-warning);
+  --color-status-warning-soft: var(--color-warning-soft);
+  --color-status-warning-text: var(--color-warning-text);
+
+  --color-status-danger-solid: var(--color-danger);
+  --color-status-danger-soft: var(--color-danger-soft);
+  --color-status-danger-text: var(--color-danger-text);
+
+  /* Focus and selection follow the brand interaction scale. */
+  --color-focus: var(--color-primary-600);
+  --color-selection-background: var(--color-primary-50);
+  --color-selection-foreground: var(--color-ink);
+
+  /* Compatibility aliases: use the semantic names above for new code. */
+  /* @deprecated Use --color-text-secondary. */
+  --color-text-muted: var(--color-text-secondary);
+  /* @deprecated Use --color-action-primary. */
+  --color-text-link: var(--color-action-primary);
+  /* @deprecated Use --color-background-canvas. */
+  --color-surface-page: var(--color-background-canvas);
+  /* @deprecated Use --color-background-surface. */
+  --color-surface-default: var(--color-background-surface);
+  /* @deprecated Use --color-background-sunken. */
+  --color-surface-subtle: var(--color-background-sunken);
+  /* @deprecated Use --color-background-surface. */
+  --color-surface-elevated: var(--color-background-surface);
+  /* @deprecated Use --color-action-primary-soft. */
+  --color-surface-selected: var(--color-action-primary-soft);
+  /* @deprecated Use --color-status-success-text. */
+  --color-status-success-foreground: var(--color-status-success-text);
+  /* @deprecated Use --color-status-success-soft. */
+  --color-status-success-background: var(--color-status-success-soft);
+  /* @deprecated Use --color-status-success-solid. */
+  --color-status-success-border: var(--color-status-success-solid);
+  /* @deprecated Use --color-status-warning-text. */
+  --color-status-warning-foreground: var(--color-status-warning-text);
+  /* @deprecated Use --color-status-warning-soft. */
+  --color-status-warning-background: var(--color-status-warning-soft);
+  /* @deprecated Use --color-status-warning-solid. */
+  --color-status-warning-border: var(--color-status-warning-solid);
+  /* @deprecated Use --color-status-danger-text. */
+  --color-status-danger-foreground: var(--color-status-danger-text);
+  /* @deprecated Use --color-status-danger-soft. */
+  --color-status-danger-background: var(--color-status-danger-soft);
+  /* @deprecated Use --color-status-danger-solid. */
+  --color-status-danger-border: var(--color-status-danger-solid);
+  /* @deprecated Use --color-status-info-text. */
+  --color-status-info-foreground: var(--color-status-info-text);
+  /* @deprecated Use --color-status-info-soft. */
+  --color-status-info-background: var(--color-status-info-soft);
+  /* @deprecated Use --color-status-info-solid. */
+  --color-status-info-border: var(--color-status-info-solid);
+
+  /* Typography */
+  --font-family-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --font-size-display: 32px;
+  --line-height-display: 40px;
+  --font-weight-display: var(--font-weight-bold);
+  --font-size-heading-1: 24px;
+  --line-height-heading-1: 32px;
+  --font-weight-heading-1: var(--font-weight-bold);
+  --font-size-heading-2: 20px;
+  --line-height-heading-2: 28px;
+  --font-weight-heading-2: var(--font-weight-semibold);
+  --font-size-heading-3: 16px;
+  --line-height-heading-3: 24px;
+  --font-weight-heading-3: var(--font-weight-semibold);
+  --font-size-body: 14px;
+  --line-height-body: 20px;
+  --font-weight-body: var(--font-weight-regular);
+  --font-size-small: 13px;
+  --line-height-small: 18px;
+  --font-weight-small: var(--font-weight-regular);
+  --font-size-caption: 12px;
+  --line-height-caption: 16px;
+  --font-weight-caption: var(--font-weight-regular);
+  --font-size-mono: 13px;
+  --line-height-mono: 18px;
+  --font-weight-mono: var(--font-weight-regular);
+
+  /* Spacing: approved 4px-based scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Controls and iconography */
+  --control-height-compact: 32px;
+  --control-height-standard: 40px;
+  --icon-size-small: 16px;
+  --icon-size-medium: 20px;
+  --icon-size-large: 24px;
+
+  /* Shape, borders and elevation */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 9999px;
+  --border-width-default: 1px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 8%);
+  --shadow-md: 0 4px 8px -2px rgb(15 23 42 / 12%);
+  --shadow-lg: 0 12px 24px -4px rgb(15 23 42 / 16%);
+
+  /* Motion */
+  --motion-duration-fast: 120ms;
+  --motion-duration-standard: 180ms;
+  --motion-duration-slow: 240ms;
+  --motion-duration-reduced: 0.01ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layering */
+  --z-content: 0;
+  --z-navigation: 10;
+  --z-popover: 20;
+  --z-overlay: 30;
+  --z-modal: 40;
+  --z-tooltip: 50;
+
+  /* Global layout */
+  --layout-navigation-rail-width: 72px;
+  --layout-topbar-height: 64px;
+  --layout-dashboard-width: 1120px;
+}
