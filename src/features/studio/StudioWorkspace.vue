@@ -6,13 +6,11 @@ import LibraryScreen from './components/LibraryScreen.vue'
 import MetadataEditorScreen from './components/MetadataEditorScreen.vue'
 import UploadScreen from './components/UploadScreen.vue'
 import { uploadVideo } from './api/content.api'
-import type { LibraryItem } from './data/library.fixtures'
 
 type Screen = 'library' | 'editor' | 'upload'
 type ModuleView = 'studio' | 'module4' | 'activity'
 const screen = ref<Screen>('library')
 const moduleView = ref<ModuleView>('studio')
-const demoItem = ref<LibraryItem | null>(null)
 const contentId = ref<string | null>(null)
 const libraryKey = ref(0)
 
@@ -21,30 +19,20 @@ const pageLabel = computed(() => ({ library: 'Biblioteca', editor: 'Editar metad
 function showLibrary(): void {
   moduleView.value = 'studio'
   screen.value = 'library'
-  demoItem.value = null
   contentId.value = null
-}
-
-function openDemo(item: LibraryItem): void {
-  demoItem.value = item
-  contentId.value = null
-  screen.value = 'editor'
 }
 
 function openContent(id: string): void {
-  demoItem.value = null
   contentId.value = id
   screen.value = 'editor'
 }
 
 function startUpload(): void {
-  demoItem.value = null
   contentId.value = null
   screen.value = 'upload'
 }
 
 function openEditorById(): void {
-  demoItem.value = null
   contentId.value = null
   screen.value = 'editor'
 }
@@ -70,8 +58,19 @@ function openEditorById(): void {
           <div class="topbar-actions"><button class="topbar-icon" type="button" aria-label="Actualizar biblioteca" :disabled="screen !== 'library'" @click="libraryKey++"><RefreshCw :size="18" /></button><button class="topbar-icon" type="button" aria-label="Notificaciones no disponibles" title="Notificaciones no disponibles en esta versión" disabled><Bell :size="18" /></button><button class="button button-primary" type="button" @click="startUpload"><Plus :size="17" /> Nuevo video</button><span class="module-avatar top-avatar" role="img" aria-label="Módulo 1">M1</span></div>
         </header>
         <main class="studio-content" :aria-label="pageLabel">
-          <LibraryScreen v-if="screen === 'library'" :key="libraryKey" @open-demo="openDemo" @edit-by-id="openEditorById" />
-          <MetadataEditorScreen v-else-if="screen === 'editor'" :initial-content-id="contentId" :demo-item="demoItem" @back="showLibrary" @upload="startUpload" />
+          <LibraryScreen
+            v-if="screen === 'library'"
+            :key="libraryKey"
+            @open-content="openContent"
+            @edit-by-id="openEditorById"
+            @upload="startUpload"
+          />
+          <MetadataEditorScreen
+            v-else-if="screen === 'editor'"
+            :initial-content-id="contentId"
+            @back="showLibrary"
+            @upload="startUpload"
+          />
           <UploadScreen v-else :upload-file="uploadVideo" @back="showLibrary" @open-content="openContent" />
         </main>
       </div>
