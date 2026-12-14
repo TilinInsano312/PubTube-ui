@@ -61,3 +61,29 @@ python scripts/observability/verify_grafana.py
 ```
 
 Grafana es diagnóstico técnico. Vue es la UI funcional del producto.
+
+## Integración continua y publicación
+
+[GitHub Actions](.github/workflows/ci.yml) valida cada PR y los pushes a
+`main` y `develop`. Ejecuta las pruebas de la fábrica y del frontend, verifica
+tipos, compila la UI, valida el Compose de Grafana sin iniciar servicios y
+comprueba por HTTP que Nginx sirve el HTML generado.
+
+Antes de integrar en `develop`, definir `VITE_API_BASE_URL` en Settings →
+Secrets and variables → Actions → Variables con la URL pública del Gateway
+accesible desde el navegador. Vite incorpora este valor al bundle durante
+el build. No incluir secretos. Los proxies de desarrollo no se aplican en Nginx.
+
+Solo un push a `develop` con todas las validaciones aprobadas publica
+`ghcr.io/tilininsano312/pubtube-ui:develop` para Linux amd64 y arm64.
+Se reutiliza el directorio `dist/` probado. La publicación no despliega la VPS.
+
+Para reproducir la validación de la UI con Node.js 24 y Docker:
+
+```sh
+npm ci
+npm test
+npm run build
+docker build -t pubtube-ui:ci .
+docker run --rm -p 127.0.0.1:8080:80 pubtube-ui:ci
+```
