@@ -2,11 +2,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   AlertCircle,
-  CalendarClock,
   Check,
   ChevronDown,
   ChevronUp,
-  Clock3,
   FileVideo2,
   History,
   Image as ImageIcon,
@@ -17,6 +15,7 @@ import {
   X,
 } from '@lucide/vue'
 import { ApiError } from '../../../shared/api/http'
+import ScheduleCard from '../../publications/components/ScheduleCard.vue'
 import {
   getContentHistory,
   getMetadataVersion,
@@ -35,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   back: []
   upload: []
+  trackPublication: [publishId: string]
 }>()
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -63,8 +63,7 @@ const uploadingThumbnail = ref(false)
 const thumbnailError = ref('')
 const thumbnailSuccess = ref('')
 
-const scheduledDate = ref('')
-const scheduledTime = ref('12:00')
+const loadedContentId = ref<string | null>(null)
 const fileInputId = 'content-id'
 let activeController: AbortController | null = null
 
@@ -75,6 +74,12 @@ const isHistoricalVersion = computed(
 )
 const titleValid = computed(() => title.value.trim().length > 0 && title.value.length <= 100)
 const descriptionValid = computed(() => description.value.length <= 5000)
+const scheduleBlockedReason = computed(() => {
+  if (loading.value) return 'Cargando el contenido…'
+  if (!loadedContentId.value) return 'Carga un contenido real por su ID para programarlo.'
+  if (latestVersion.value === null) return 'Guarda los metadatos antes de programar: YouTube los necesita para publicar.'
+  return null
+})
 const canSave = computed(
   () =>
     Boolean(contentId.value.trim()) &&
@@ -144,6 +149,7 @@ async function loadContent(id = contentId.value): Promise<void> {
   }
 
   contentId.value = normalizedId
+  loadedContentId.value = null
   loading.value = true
   errorMessage.value = ''
   successMessage.value = ''
@@ -154,6 +160,7 @@ async function loadContent(id = contentId.value): Promise<void> {
     const result = await getContentHistory(normalizedId, controller.signal)
     videoStatus.value = result.status
     history.value = result.history
+    loadedContentId.value = normalizedId
     fill(result.currentMetadata)
     if (!result.currentMetadata) {
       successMessage.value = 'El video existe, pero todavía no tiene metadatos. Completa el formulario para crear la primera versión.'
@@ -313,6 +320,7 @@ watch(
   () => props.initialContentId,
   (nextId) => {
     resetThumbnailState()
+    loadedContentId.value = null
     if (nextId) {
       contentId.value = nextId
       void loadContent(nextId)
@@ -693,23 +701,11 @@ onBeforeUnmount(() => {
           </p>
         </section>
 
-        <section class="schedule-card">
-          <header>
-            <CalendarClock :size="20" />
-            <h2>Programar publicación</h2>
-          </header>
-          <span class="not-ready"><span></span> Programación no disponible</span>
-          <p>La programación existe parcialmente en servicios internos, pero el backend aún no ofrece un endpoint HTTP para guardarla.</p>
-          <label>Fecha<input v-model="scheduledDate" type="date" disabled /></label>
-          <label>Hora<input v-model="scheduledTime" type="time" disabled /></label>
-          <div class="schedule-warning">
-            <Clock3 :size="16" /> Esta fecha es solo una referencia visual; no se enviará ni persistirá.
-          </div>
-          <button class="button button-primary schedule-action" type="button" disabled>
-            Programar publicación
-          </button>
-          <small>Primero guarda los metadatos cuando tengas un ID real.</small>
-        </section>
+        <ScheduleCard
+          :content-id="loadedContentId"
+          :blocked-reason="scheduleBlockedReason"
+          @track="emit('trackPublication', $event)"
+        />
       </aside>
     </div>
   </div>

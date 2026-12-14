@@ -12,6 +12,10 @@ npm install
 npm run dev
 ```
 
+Integraciones por módulo: [Módulo 1](docs/module1/frontend.md) y
+[Módulo 3](docs/module3/frontend.md), que explica también cómo probar en
+local con el proxy de Vite.
+
 Para validar el build de producción:
 
 ```sh
