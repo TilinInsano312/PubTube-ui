@@ -10,6 +10,8 @@ import PublicationTable from './components/PublicationTable.vue'
 import type { DashboardDateFilters } from './dashboard.types'
 import { useDashboardCounts } from './useDashboardCounts'
 
+const emit = defineEmits<{ navigationSelect: [id: string] }>()
+
 const defaultFilters: DashboardDateFilters = {
   from: '',
   to: '',
@@ -83,7 +85,7 @@ const detailEmptyTitle = computed(() =>
 
 const detailEmptyDescription = computed(() =>
   hasCounts.value
-    ? 'Los conteos están disponibles; el backend aún no entrega publicaciones individuales.'
+    ? 'Puedes consultar los totales, pero aún no hay detalles por publicación.'
     : '',
 )
 
@@ -112,6 +114,7 @@ onMounted(() => {
 <template>
   <AppShell
     title="Dashboard editorial"
+    @navigation-select="emit('navigationSelect', $event)"
     description="Visualiza los conteos de publicaciones y el estado disponible de tu operación editorial."
   >
     <template #actions>

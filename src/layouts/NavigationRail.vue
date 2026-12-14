@@ -27,10 +27,10 @@ const emit = defineEmits<{
 
 const defaultItems: NavigationItemDefinition[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'content', label: 'Contenidos', icon: Library },
-  { id: 'publications', label: 'Publicaciones', icon: CalendarClock },
+  { id: 'content', label: 'Biblioteca', icon: Library },
+  { id: 'publications', label: 'Publicaciones', icon: CalendarClock, disabled: true },
   { id: 'activity', label: 'Actividad', icon: Activity },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'settings', label: 'Ajustes', icon: Settings, disabled: true },
 ]
 
 const navigationItems = computed(() =>
