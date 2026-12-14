@@ -43,7 +43,11 @@ let refreshInFlight: Promise<boolean> | null = null
 
 setAccessTokenProvider(() => accessToken)
 
+let generation = 0
+
 function clearSession(): void {
+  generation++
+  refreshInFlight = null
   accessToken = null
   state.account = null
   state.status = 'anonymous'
@@ -52,46 +56,55 @@ function clearSession(): void {
 /** Pide un token nuevo con la cookie. Comparte la promesa si ya hay uno en curso. */
 function refreshAccessToken(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight
+  const current = generation
   refreshInFlight = refreshSession()
     .then((tokens) => {
+      if (current !== generation) return false
       accessToken = tokens.access_token
       return true
     })
     .catch(() => {
-      clearSession()
+      if (current === generation) clearSession()
       return false
     })
     .finally(() => {
-      refreshInFlight = null
+      if (current === generation) refreshInFlight = null
     })
   return refreshInFlight
 }
 
 async function loadAccount(): Promise<void> {
-  state.account = await getAccount()
+  const current = generation
+  const account = await getAccount()
+  if (current !== generation) return
+  state.account = account
   state.status = 'authenticated'
 }
 
 /** Recupera la sesión al abrir la app, si la cookie sigue vigente. */
 async function restoreSession(): Promise<void> {
   if (state.status !== 'unknown') return
+  const current = generation
   state.status = 'restoring'
   const refreshed = await refreshAccessToken()
   if (!refreshed) return
   try {
     await loadAccount()
   } catch {
-    clearSession()
+    if (current === generation) clearSession()
   }
 }
 
 async function signIn(payload: LoginPayload): Promise<void> {
+  clearSession()
+  const current = generation
   const tokens = await login(payload)
+  if (current !== generation) return
   accessToken = tokens.access_token
   try {
     await loadAccount()
   } catch (error) {
-    clearSession()
+    if (current === generation) clearSession()
     throw error
   }
   state.dialogOpen = false
@@ -104,11 +117,11 @@ async function signUp(payload: RegisterPayload, remember = false): Promise<void>
 
 async function signOut(): Promise<void> {
   try {
-    await logout()
+    const pending = logout()
+    clearSession()
+    await pending
   } catch {
     // Si la cookie ya no servía, igual se descarta la sesión local.
-  } finally {
-    clearSession()
   }
 }
 
@@ -117,13 +130,14 @@ async function signOut(): Promise<void> {
  * refresh y repite la llamada una sola vez.
  */
 async function withSession<T>(call: () => Promise<T>): Promise<T> {
+  const current = generation
   try {
     return await call()
   } catch (error) {
     const expired = error instanceof ApiError && error.status === 401 && accessToken !== null
-    if (!expired) throw error
+    if (!expired || current !== generation) throw error
     const refreshed = await refreshAccessToken()
-    if (!refreshed) throw error
+    if (!refreshed || current !== generation) throw error
     return call()
   }
 }
@@ -152,8 +166,7 @@ export function useSession() {
 
 /** Solo para pruebas: deja el módulo como recién cargado. */
 export function resetSessionForTests(): void {
-  accessToken = null
-  refreshInFlight = null
+  clearSession()
   state.status = 'unknown'
   state.account = null
   state.dialogOpen = false

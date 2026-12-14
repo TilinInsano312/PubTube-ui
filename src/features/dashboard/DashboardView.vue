@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import NotificationBell from '../notifications/NotificationBell.vue'
 import { computed, onMounted, reactive } from 'vue'
-import { Bell, RefreshCw } from '@lucide/vue'
+import { RefreshCw } from '@lucide/vue'
 import type { DashboardErrorCode } from '../../api/dashboard.types'
 import AppShell from '../../layouts/AppShell.vue'
 import { Button, IconButton } from '../../shared/ui'
@@ -118,12 +119,7 @@ onMounted(() => {
     description="Visualiza los conteos de publicaciones y el estado disponible de tu operación editorial."
   >
     <template #actions>
-      <IconButton
-        :icon="Bell"
-        label="Notificaciones"
-        title="Notificaciones no disponibles"
-        disabled
-      />
+      <NotificationBell />
       <IconButton
         :icon="RefreshCw"
         label="Actualizar dashboard"

@@ -75,7 +75,7 @@ export async function logout(): Promise<void> {
   })
 }
 
-export async function getAccount(): Promise<Account> {
-  const response = await apiRequest<AccountEnvelope>('/api/auth/me')
+export async function getAccount(signal?: AbortSignal): Promise<Account> {
+  const response = await apiRequest<AccountEnvelope>('/api/auth/me', { signal })
   return response.data
 }
