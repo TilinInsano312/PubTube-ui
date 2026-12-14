@@ -54,7 +54,7 @@ function backendUrl(path: string): string {
   return `${baseUrl}${path}`
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('x-correlation-id', correlationId())
   if (init.body && !(init.body instanceof FormData) && !headers.has('content-type')) {
@@ -65,7 +65,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set('authorization', `Bearer ${accessToken}`)
   }
 
-  const response = await fetch(backendUrl(path), { ...init, headers })
+  return fetch(backendUrl(path), { ...init, headers })
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await apiFetch(path, init)
   const text = await response.text()
   let body: unknown = undefined
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { Activity, Bell, CalendarClock, Grid2X2, LibraryBig, Play, Plus, RefreshCw, Settings2 } from '@lucide/vue'
+import NotificationBell from '../notifications/NotificationBell.vue'
+import { notificationsKey, useNotifications } from '../notifications/useNotifications'
+import { computed, onMounted, provide, ref } from 'vue'
+import { Activity, CalendarClock, Grid2X2, LibraryBig, Play, Plus, RefreshCw, Settings2 } from '@lucide/vue'
 import { Button, IconButton } from '../../shared/ui'
 import DashboardView from '../dashboard/DashboardView.vue'
 import PublicationsScreen from '../publications/components/PublicationsScreen.vue'
@@ -23,6 +25,7 @@ const libraryKey = ref(0)
 const pageLabel = computed(() => ({ library: 'Biblioteca', editor: 'Editar metadatos', upload: 'Subir video', publications: 'Publicaciones' })[screen.value])
 
 const { restoreSession } = useSession()
+provide(notificationsKey, useNotifications())
 onMounted(() => { void restoreSession() })
 
 function showPublications(id: string | null = null): void {
@@ -77,7 +80,7 @@ function startUpload(): void {
           <div class="product-heading"><strong>PubTube Studio</strong><p>Consola editorial de automatización y orquestación de video</p></div>
           <div class="topbar-actions">
             <IconButton :icon="RefreshCw" label="Actualizar biblioteca" :disabled="screen !== 'library'" @click="libraryKey++" />
-            <IconButton :icon="Bell" label="Notificaciones no disponibles" disabled />
+            <NotificationBell />
             <Button @click="startUpload"><span class="action-label"><Plus :size="17" /> Nuevo video</span></Button>
             <SessionMenu />
           </div>
