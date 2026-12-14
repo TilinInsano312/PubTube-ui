@@ -10,13 +10,11 @@ import LibraryScreen from './components/LibraryScreen.vue'
 import MetadataEditorScreen from './components/MetadataEditorScreen.vue'
 import UploadScreen from './components/UploadScreen.vue'
 import { uploadVideo } from './api/content.api'
-import type { LibraryItem } from './data/library.fixtures'
 
 type ModuleView = 'studio' | 'module4' | 'activity'
 type Screen = 'library' | 'editor' | 'upload' | 'publications'
 const screen = ref<Screen>('library')
 const moduleView = ref<ModuleView>('studio')
-const demoItem = ref<LibraryItem | null>(null)
 const contentId = ref<string | null>(null)
 const publishId = ref<string | null>(null)
 const activityVisited = ref(false)
@@ -45,24 +43,15 @@ function navigateDashboard(id: string): void {
 function showLibrary(): void {
   moduleView.value = 'studio'
   screen.value = 'library'
-  demoItem.value = null
   contentId.value = null
-}
-
-function openDemo(item: LibraryItem): void {
-  demoItem.value = item
-  contentId.value = null
-  screen.value = 'editor'
 }
 
 function openContent(id: string | null): void {
-  demoItem.value = null
   contentId.value = id
   screen.value = 'editor'
 }
 
 function startUpload(): void {
-  demoItem.value = null
   contentId.value = null
   screen.value = 'upload'
 }
@@ -94,9 +83,24 @@ function startUpload(): void {
           </div>
         </header>
         <main class="studio-content" :aria-label="pageLabel">
-          <LibraryScreen v-if="screen === 'library'" :key="libraryKey" @open-demo="openDemo" @edit-by-id="openContent(null)" />
-          <MetadataEditorScreen v-else-if="screen === 'editor'" :initial-content-id="contentId" :demo-item="demoItem" @back="showLibrary" @upload="startUpload" @track-publication="showPublications" />
-          <PublicationsScreen v-else-if="screen === 'publications'" :initial-publish-id="publishId" />
+          <LibraryScreen
+            v-if="screen === 'library'"
+            :key="libraryKey"
+            @open-content="openContent"
+            @edit-by-id="openContent(null)"
+            @upload="startUpload"
+          />
+          <MetadataEditorScreen
+            v-else-if="screen === 'editor'"
+            :initial-content-id="contentId"
+            @back="showLibrary"
+            @upload="startUpload"
+            @track-publication="showPublications"
+          />
+          <PublicationsScreen
+            v-else-if="screen === 'publications'"
+            :initial-publish-id="publishId"
+          />
           <UploadScreen v-else :upload-file="uploadVideo" @back="showLibrary" @open-content="openContent" />
         </main>
       </div>

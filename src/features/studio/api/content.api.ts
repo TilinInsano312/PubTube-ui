@@ -1,6 +1,35 @@
 import { ApiError, apiRequest } from '../../../shared/api/http'
 
+export type VideoStatus = 'borrador' | 'listo' | 'programado' | 'publicado'
 export type VideoVisibility = 'public' | 'unlisted' | 'private'
+
+export interface CatalogVideoItem {
+  id: string
+  status: VideoStatus
+  scheduled_at: string | null
+  youtube_url: string | null
+  thumbnail_url: string | null
+  filename: string
+  object_key: string
+  minio_upload_id: string
+  size_bytes: number
+  checksum_sha256: string | null
+  checksum_declarado: string | null
+  created_at: string
+}
+
+export interface GetContentParams {
+  status?: VideoStatus
+  page?: number
+  size?: number
+}
+
+export interface GetContentResponse {
+  items: CatalogVideoItem[]
+  totalItems: number
+  totalPages: number
+  currentPage: number
+}
 
 export interface ContentMetadata {
   id: string
@@ -13,10 +42,10 @@ export interface ContentMetadata {
 }
 
 export interface ContentHistoryResponse {
-  status: number
   contentId: string
-  metadata: ContentMetadata | null
-  historial: ContentMetadata[]
+  status: VideoStatus
+  currentMetadata: ContentMetadata | null
+  history: ContentMetadata[]
 }
 
 export interface MetadataPayload {
@@ -30,6 +59,11 @@ interface MetadataResponse {
   status: number
   contentId: string
   metadata: ContentMetadata
+}
+
+export interface UploadThumbnailResponse {
+  contentId: string
+  thumbnailUrl: string
 }
 
 export interface InitUploadResponse {
@@ -71,8 +105,27 @@ export function duplicateContentId(error: unknown): string | null {
   return null
 }
 
-export function getContentHistory(contentId: string): Promise<ContentHistoryResponse> {
-  return apiRequest<ContentHistoryResponse>(`/api/content/${encodeURIComponent(contentId)}`)
+export function getContentCatalog(
+  params: GetContentParams = {},
+  signal?: AbortSignal,
+): Promise<GetContentResponse> {
+  const searchParams = new URLSearchParams()
+  if (params.status) searchParams.set('status', params.status)
+  if (params.page !== undefined) searchParams.set('page', String(params.page))
+  if (params.size !== undefined) searchParams.set('size', String(params.size))
+
+  const query = searchParams.toString()
+  return apiRequest<GetContentResponse>(`/api/content${query ? `?${query}` : ''}`, { signal })
+}
+
+export function getContentHistory(
+  contentId: string,
+  signal?: AbortSignal,
+): Promise<ContentHistoryResponse> {
+  return apiRequest<ContentHistoryResponse>(
+    `/api/content/${encodeURIComponent(contentId)}/history`,
+    { signal },
+  )
 }
 
 export function getMetadataVersion(contentId: string, version: number): Promise<MetadataResponse> {
@@ -86,6 +139,15 @@ export function updateMetadata(contentId: string, payload: MetadataPayload): Pro
     method: 'PUT',
     body: JSON.stringify(payload),
   })
+}
+
+export function uploadThumbnail(contentId: string, file: File): Promise<UploadThumbnailResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return apiRequest<UploadThumbnailResponse>(
+    `/api/content/${encodeURIComponent(contentId)}/thumbnail`,
+    { method: 'POST', body: formData },
+  )
 }
 
 export interface UploadProgress {
