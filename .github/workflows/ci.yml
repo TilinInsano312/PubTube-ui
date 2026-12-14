@@ -47,7 +47,9 @@ jobs:
           docker build -t pubtube-ui:ci .
           docker run -d --name ui -p 127.0.0.1:8080:80 pubtube-ui:ci
           trap 'docker rm -f ui' EXIT
-          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8080/ | cmp - dist/index.html
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors --max-time 3 \
+            -o "$RUNNER_TEMP/ui.html" http://127.0.0.1:8080/
+          cmp "$RUNNER_TEMP/ui.html" dist/index.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         with:
