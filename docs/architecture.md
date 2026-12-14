@@ -14,12 +14,12 @@ documento separa explícitamente lo que existe de lo que queda planificado:
 - **Implementado:** Vue 3, Vite, TypeScript, Composition API, `<script setup>`,
   tokens de diseño base, estilos globales base, los patrones `AppShell`,
   `NavigationRail` y `Topbar` en `src/layouts/`, el cliente tipado de counts de
-  dashboard en `src/api/`, y scripts npm `dev`, `build` y `preview`.
+  dashboard en `src/api/`, y scripts npm `dev`, `build`, `preview`, `test` y `test:watch`.
 - **Implementado fuera de Vue:** provisioning de Grafana y su compose de
   observabilidad; Grafana es la UI técnica y consume Prometheus del backend.
 - **Planificado:** features de producto adicionales, cliente API para contratos
   aún no confirmados, Vue Router, Pinia, estilos/componentes de UI adicionales
-  y pruebas frontend.
+  y pruebas de extremo a extremo.
 - **No disponible en este repositorio:** el backend, sus endpoints efectivos,
   RabbitMQ, PostgreSQL y los contratos funcionales completos. No deben
   inventarse para avanzar una pantalla.
@@ -41,7 +41,7 @@ documento separa explícitamente lo que existe de lo que queda planificado:
 
 ### Dependencias que todavía no forman parte del proyecto
 
-Vue Router, Pinia, Tailwind CSS, Axios, Vitest, Playwright, ESLint y Prettier
+Vue Router, Pinia, Tailwind CSS, Axios, Playwright, ESLint y Prettier
 no están instalados actualmente. La iconografía de la UI usa Lucide mediante
 `@lucide/vue`; la versión efectiva se define en `package.json`. Las demás
 dependencias solo deben incorporarse cuando una tarea concreta las necesite,
@@ -181,13 +181,12 @@ usuarios, correos o títulos como labels Prometheus.
 Los comandos deben salir de los scripts reales de `package.json`:
 
 ```sh
-npm install
+npm ci
+npm test
 npm run build
 ```
 
-`npm run build` ejecuta el type-check de `vue-tsc` y el build de Vite. No hay
-scripts frontend de lint o tests configurados todavía; no se deben declarar
-como evidencia hasta que una tarea los agregue. La fábrica Python se valida de
+`npm run build` ejecuta el type-check de `vue-tsc` y el build de Vite. Vitest ejecuta las pruebas con `npm test`. No hay script de lint. La fábrica Python se valida de
 forma independiente con:
 
 ```sh
