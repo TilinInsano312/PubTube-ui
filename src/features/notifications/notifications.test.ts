@@ -153,3 +153,22 @@ it('una renovación tardía no restaura el Bearer ni reabre SSE tras logout', as
   const request = fetcher.mock.calls.at(-1)!
   expect(new Headers(request[1].headers).has('Authorization')).toBe(false)
 })
+
+it('recupera dos cursores inválidos separados por una entrega válida', async () => {
+  const { streams, fetcher, state } = await setup()
+  const latest = { ...fresh, id: crypto.randomUUID() }
+  streams.mockReturnValueOnce(stream(frame(old)))
+    .mockReturnValueOnce(new Response(null, { status: 400 }))
+    .mockReturnValueOnce(stream(frame(fresh)))
+    .mockReturnValueOnce(new Response(null, { status: 400 }))
+    .mockReturnValueOnce(stream(frame(latest)))
+
+  await flushPromises()
+  await vi.advanceTimersByTimeAsync(2000)
+  await flushPromises()
+
+  const calls = fetcher.mock.calls.filter(([url]) => url.endsWith('/stream'))
+  expect(calls.map(([, init]) => new Headers(init.headers).get('Last-Event-ID')))
+    .toEqual([null, old.id, null, fresh.id, null])
+  expect(state.items.value).toContainEqual(latest)
+})

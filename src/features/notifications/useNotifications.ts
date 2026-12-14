@@ -86,6 +86,7 @@ export function useNotifications() {
           if (signal.aborted) return
           merge(item, true)
           cursor = item.id
+          reset = false
           failures = 0
         }, () => { failures = 0 })
       } catch (error) {
