@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, FileVideo2, FolderOpen, Upload, X } from '@lucide/vue'
 import { duplicateContentId, uploadVideo, type UploadProgress } from '../api/content.api'
-import { formatFileSize } from '../data/library.fixtures'
+import { formatFileSize } from '../utils/format'
 
 const props = defineProps<{
   uploadFile: typeof uploadVideo
