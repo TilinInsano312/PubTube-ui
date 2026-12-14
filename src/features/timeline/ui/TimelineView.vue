@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
     <header class="timeline-view__header">
       <div>
         <span class="timeline-view__eyebrow">Módulo 4 · Actividad</span>
-        <h1>Historial de actividad</h1>
+        <h2>Historial de actividad</h2>
         <p>Consulta los eventos editoriales agrupados por referencia de seguimiento.</p>
       </div>
       <div class="timeline-view__status" :class="{ 'timeline-view__status--stale': hasStaleData }" aria-live="polite">
@@ -200,7 +200,6 @@ onBeforeUnmount(() => {
   gap: var(--space-4);
   margin: 0 auto;
   max-width: var(--layout-dashboard-width);
-  padding: var(--space-6) var(--space-6) var(--space-12);
 }
 
 .timeline-view__header {
@@ -216,7 +215,7 @@ onBeforeUnmount(() => {
   font-weight: var(--font-weight-semibold);
 }
 
-.timeline-view h1 {
+.timeline-view h2 {
   font-size: var(--font-size-heading-1);
   line-height: var(--line-height-heading-1);
   margin: var(--space-1) 0;
@@ -358,10 +357,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 650px) {
-  .timeline-view {
-    padding-inline: var(--space-3);
-  }
-
   .timeline-view__header {
     align-items: stretch;
     flex-direction: column;
