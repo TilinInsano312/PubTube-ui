@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import NotificationBell from '../notifications/NotificationBell.vue'
 import { computed, onMounted, reactive } from 'vue'
-import { RefreshCw } from '@lucide/vue'
 import type { DashboardErrorCode } from '../../api/dashboard.types'
-import AppShell from '../../layouts/AppShell.vue'
-import { Button, IconButton } from '../../shared/ui'
+import { Button } from '../../shared/ui'
 import DashboardFilters from './components/DashboardFilters.vue'
 import KpiSummary from './components/KpiSummary.vue'
 import PublicationTable from './components/PublicationTable.vue'
 import type { DashboardDateFilters } from './dashboard.types'
 import { useDashboardCounts } from './useDashboardCounts'
-
-const emit = defineEmits<{ navigationSelect: [id: string] }>()
 
 const defaultFilters: DashboardDateFilters = {
   from: '',
@@ -110,58 +105,44 @@ function resetFilters(): void {
 onMounted(() => {
   void loadDashboard()
 })
+
+defineExpose({ isBusy, loadDashboard })
 </script>
 
 <template>
-  <AppShell
-    title="Dashboard editorial"
-    @navigation-select="emit('navigationSelect', $event)"
-    description="Visualiza los conteos de publicaciones y el estado disponible de tu operación editorial."
-  >
-    <template #actions>
-      <NotificationBell />
-      <IconButton
-        :icon="RefreshCw"
-        label="Actualizar dashboard"
-        :loading="isBusy"
-        @click="loadDashboard"
-      />
-    </template>
+  <div class="dashboard-workspace">
+    <DashboardFilters
+      :from="filters.from"
+      :to="filters.to"
+      :disabled="isBusy"
+      :from-error="dateRangeError"
+      :to-error="dateRangeError"
+      @update:from="filters.from = $event"
+      @update:to="filters.to = $event"
+      @reset="resetFilters"
+      @apply="loadDashboard"
+    />
 
-    <div class="dashboard-workspace">
-      <DashboardFilters
-        :from="filters.from"
-        :to="filters.to"
-        :disabled="isBusy"
-        :from-error="dateRangeError"
-        :to-error="dateRangeError"
-        @update:from="filters.from = $event"
-        @update:to="filters.to = $event"
-        @reset="resetFilters"
-        @apply="loadDashboard"
-      />
+    <KpiSummary :counts="counts" :loading="isBusy" />
 
-      <KpiSummary :counts="counts" :loading="isBusy" />
+    <section v-if="isError" class="dashboard-error" role="alert" aria-labelledby="dashboard-error-title">
+      <h2 id="dashboard-error-title" class="dashboard-error__title">
+        {{ currentErrorCopy.title }}
+      </h2>
+      <p class="dashboard-error__description">{{ currentErrorCopy.description }}</p>
+      <Button variant="secondary" :disabled="isBusy" @click="loadDashboard">
+        Intentar nuevamente
+      </Button>
+    </section>
 
-      <section v-if="isError" class="dashboard-error" role="alert" aria-labelledby="dashboard-error-title">
-        <h2 id="dashboard-error-title" class="dashboard-error__title">
-          {{ currentErrorCopy.title }}
-        </h2>
-        <p class="dashboard-error__description">{{ currentErrorCopy.description }}</p>
-        <Button variant="secondary" :disabled="isBusy" @click="loadDashboard">
-          Intentar nuevamente
-        </Button>
-      </section>
-
-      <PublicationTable
-        v-else
-        :items="[]"
-        :loading="isBusy"
-        :empty-title="detailEmptyTitle"
-        :empty-description="detailEmptyDescription"
-      />
-    </div>
-  </AppShell>
+    <PublicationTable
+      v-else
+      :items="[]"
+      :loading="isBusy"
+      :empty-title="detailEmptyTitle"
+      :empty-description="detailEmptyDescription"
+    />
+  </div>
 </template>
 
 <style scoped>

@@ -81,6 +81,7 @@ defineExpose({
 }
 
 .topbar__actions {
+  flex-wrap: wrap;
   align-items: center;
   display: flex;
   gap: var(--space-2);
@@ -89,7 +90,13 @@ defineExpose({
 
 @media (max-width: 899px) {
   .topbar {
+    flex-wrap: wrap;
+    gap: var(--space-2);
     padding-inline: var(--space-4);
+  }
+
+  .topbar__copy {
+    flex: 1 1 12rem;
   }
 
   .topbar__mobile-menu {

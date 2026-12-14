@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount, shallowMount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import * as dashboardApi from '../../api/dashboard.api'
 import StudioWorkspace from './StudioWorkspace.vue'
 
@@ -17,15 +17,21 @@ describe('navegación de PubTube Studio', () => {
       global: { stubs: { LibraryScreen: true } },
       slots: { activity: '<span data-test="activity">Actividad</span>' },
     })
-    const panel = wrapper.get('[aria-label="Panel Módulo 4"]')
+    const panel = wrapper.get('[aria-label="Dashboard"]')
+    const rail = wrapper.get('.navigation-rail').element
+    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Biblioteca')
     expect(request).not.toHaveBeenCalled()
     expect(wrapper.find('[data-test="activity"]').exists()).toBe(false)
     await panel.trigger('click')
     expect(request).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('.navigation-rail').element).toBe(rail)
+    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Dashboard')
     expect(wrapper.get('.app-shell [aria-label="Ajustes"]').attributes('disabled')).toBeDefined()
     await wrapper.get('.app-shell [aria-label="Actividad"]').trigger('click')
     expect(wrapper.get('[data-test="activity"]').isVisible()).toBe(true)
-    await wrapper.get('.module4-toolbar button').trigger('click')
+    expect(wrapper.get('.navigation-rail').element).toBe(rail)
+    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Actividad')
+    await wrapper.get('[aria-label="Biblioteca"]').trigger('click')
     expect(panel.isVisible()).toBe(true)
     await panel.trigger('click')
     expect(request).toHaveBeenCalledTimes(1)
@@ -35,21 +41,23 @@ describe('navegación de PubTube Studio', () => {
     wrapper.unmount()
   })
 
-  it('habilita Actividad y conserva el retorno a la biblioteca', async () => {
-    const wrapper = shallowMount(StudioWorkspace, {
-      slots: { activity: '<span data-test="timeline-slot">Timeline</span>' },
+  it('cierra el menú móvil y conserva la carga al volver desde Actividad', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Sin conexión')))
+    const wrapper = mount(StudioWorkspace, {
+      global: { stubs: { LibraryScreen: true, UploadScreen: true } },
     })
-    const activityButton = wrapper.find('button[aria-label="Actividad"]')
-
-    expect(activityButton.exists()).toBe(true)
-    expect(activityButton.attributes('disabled')).toBeUndefined()
-
-    await activityButton.trigger('click')
-    expect(wrapper.find('[data-test="timeline-slot"]').exists()).toBe(true)
-    expect(wrapper.find('[aria-label="Actividad"]').classes()).toContain('active')
-
-    await wrapper.find('button[aria-label="Biblioteca"]').trigger('click')
-    expect(wrapper.find('[aria-label="Biblioteca"]').classes()).toContain('active')
-    expect(wrapper.find('[aria-label="Actividad"]').classes()).not.toContain('active')
+    await wrapper.get('.action-label').trigger('click')
+    const upload = wrapper.get('upload-screen-stub').element
+    for (const label of ['Actividad', 'Biblioteca']) {
+      await wrapper.get('[aria-label="Abrir navegación"]').trigger('click')
+      expect(wrapper.find('.app-shell__overlay').exists()).toBe(true)
+      await wrapper.get(`[aria-label="${label}"]`).trigger('click')
+      expect(wrapper.find('.app-shell__overlay').exists()).toBe(false)
+      expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe(label)
+    }
+    expect(wrapper.get('upload-screen-stub').element).toBe(upload)
+    expect(wrapper.get('.studio-content').isVisible()).toBe(true)
+    wrapper.unmount()
   })
 })

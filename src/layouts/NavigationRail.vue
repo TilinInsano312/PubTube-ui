@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Activity, CalendarClock, LayoutDashboard, Library, Settings, X } from '@lucide/vue'
+import { Activity, CalendarClock, LayoutDashboard, Library, Play, Settings, X } from '@lucide/vue'
 import { Avatar, IconButton, NavigationRailItem } from '../shared/ui'
 import type { NavigationItemDefinition } from './types'
 
@@ -56,7 +56,9 @@ function selectItem(item: NavigationItemDefinition): void {
   >
     <div class="navigation-rail__header">
       <div class="navigation-rail__brand" role="img" aria-label="PubTube">
-        <span class="navigation-rail__brand-mark" aria-hidden="true">PT</span>
+        <span class="navigation-rail__brand-mark" aria-hidden="true">
+          <Play :size="18" fill="currentColor" />
+        </span>
       </div>
 
       <IconButton
@@ -74,6 +76,7 @@ function selectItem(item: NavigationItemDefinition): void {
       <NavigationRailItem
         v-for="item in navigationItems"
         :key="item.id"
+        :class="{ 'navigation-rail__settings': item.id === 'settings' }"
         :label="item.label"
         :icon="item.icon"
         :active="item.id === activeItem"
@@ -140,9 +143,14 @@ function selectItem(item: NavigationItemDefinition): void {
 .navigation-rail__nav {
   display: flex;
   flex: 1;
+  overflow-y: auto;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-3);
+}
+
+.navigation-rail__settings {
+  margin-top: auto;
 }
 
 .navigation-rail__footer {

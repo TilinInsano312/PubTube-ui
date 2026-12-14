@@ -80,6 +80,7 @@ withDefaults(
 }
 
 .ui-navigation-item:disabled {
+  opacity: 0.56;
   cursor: not-allowed;
 }
 </style>
