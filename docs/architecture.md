@@ -106,6 +106,16 @@ componentes permanecen locales al componente, preferentemente mediante
 Es el único punto de integración HTTP de la UI. Se prioriza `fetch` mediante
 funciones pequeñas y tipadas. `src/api/dashboard.api.ts` refleja únicamente el
 contrato `GET /api/dashboard` confirmado por US-D5, con `from` y `to` opcionales.
+El dashboard y la actividad usan el cliente HTTP compartido y `withSession`
+para enviar el JWT y reintentar una vez tras un 401. La base configurada es
+el origen del Gateway sin el sufijo `/api`.
+
+La vista de actividad consume `GET /api/events/stream` mediante SSE y conserva
+los últimos 500 mensajes en memoria. Al reconectar envía `Last-Event-ID`.
+La fuente y la autorización por propietario dependen de M4. Si el Gateway
+responde 503, la UI ofrece reintentar. El historial por correlación sigue
+deshabilitado en M4 y la UI no consulta M2 directamente.
+
 Las funciones `*.api.ts` no deben contener componentes ni estado visual, ni
 inventar rutas, payloads o respuestas. `useDashboardCounts` traduce la
 respuesta a `loading`, `success`, `empty` y `error`, conservando los códigos

@@ -13,6 +13,9 @@ import {
 
 export type TimelineStatus = 'loading' | 'ready' | 'empty' | 'error'
 
+// El Studio mantiene la vista montada aunque el usuario cambie de sección.
+const MAX_EVENTS = 500
+
 export interface UseTimelineOptions {
   source: ActivitySource
 }
@@ -79,6 +82,11 @@ export function useTimeline({ source }: UseTimelineOptions) {
     }
 
     receivedEvents.value.push(...events)
+    if (receivedEvents.value.length > MAX_EVENTS) {
+      receivedEvents.value = receivedEvents.value.slice(-MAX_EVENTS)
+      const retained = new Set(receivedEvents.value.map(event => event.id))
+      queuedEventIds.value = queuedEventIds.value.filter(id => retained.has(id))
+    }
     const nextDiagnostics = projectActivityEvents(receivedEvents.value).diagnostics
     diagnostics.value = nextDiagnostics.map((diagnostic) => diagnostic.reason)
   }
