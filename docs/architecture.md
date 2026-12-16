@@ -6,18 +6,20 @@ Este documento define los límites y las decisiones de arquitectura para la UI
 funcional del Módulo 4. Debe leerse junto con `AGENTS.md`, el README y la tarea
 que se esté ejecutando.
 
-El frontend Vue ya está inicializado y contiene la primera feature de
-producto (`src/features/auth`: vistas de login y registro con Vue Router).
-Todavía no existen integración HTTP ni estado global. Por eso este documento
-separa explícitamente lo que existe de lo que queda planificado:
+El frontend Vue ya está inicializado como un scaffold funcional de Vite y cuenta
+con una base de sistema visual, el shell de US-D5 y el primer cliente HTTP de
+counts. El repositorio aún no contiene routing ni estado global. Por eso este
+documento separa explícitamente lo que existe de lo que queda planificado:
 
 - **Implementado:** Vue 3, Vite, TypeScript, Composition API, `<script setup>`,
-  scripts npm `dev`, `build` y `preview`, Vue Router con las rutas `/login` y
-  `/register`, y la feature de autenticación en `src/features/auth`.
+  tokens de diseño base, estilos globales base, los patrones `AppShell`,
+  `NavigationRail` y `Topbar` en `src/layouts/`, el cliente tipado de counts de
+  dashboard en `src/api/`, y scripts npm `dev`, `build`, `preview`, `test` y `test:watch`.
 - **Implementado fuera de Vue:** provisioning de Grafana y su compose de
   observabilidad; Grafana es la UI técnica y consume Prometheus del backend.
-- **Planificado:** cliente API, Pinia, estilos/componentes adicionales y
-  pruebas frontend.
+- **Planificado:** features de producto adicionales, cliente API para contratos
+  aún no confirmados, Vue Router, Pinia, estilos/componentes de UI adicionales
+  y pruebas de extremo a extremo.
 - **No disponible en este repositorio:** el backend, sus endpoints efectivos,
   RabbitMQ, PostgreSQL y los contratos funcionales completos. No deben
   inventarse para avanzar una pantalla.
@@ -31,17 +33,20 @@ separa explícitamente lo que existe de lo que queda planificado:
 | UI | Vue 3 | Instalada en `package.json` |
 | Build/dev server | Vite | Instalado y validado con `npm run build` |
 | Lenguaje | TypeScript | Configurado con `vue-tsc` |
-| Routing | Vue Router | Instalado en `package.json`; rutas `/login` y `/register` |
 | Estilo de componentes | Composition API y `<script setup>` | Usado por el scaffold |
+| Sistema visual base | `src/styles/tokens.css` y `src/styles/global.css` | Implementado |
+| Iconografía | Lucide para Vue mediante `@lucide/vue` | Instalada en `package.json` |
 | Gestor | npm | Confirmado por `package-lock.json` |
 | Validación actual | `vue-tsc -b` + `vite build` | Script `npm run build` |
 
 ### Dependencias que todavía no forman parte del proyecto
 
-Pinia, Tailwind CSS, Lucide Vue, Axios, Vitest, Playwright,
-ESLint y Prettier no están instalados actualmente. Solo deben incorporarse
-cuando una tarea concreta los necesite, con justificación y actualización del
-lockfile. La arquitectura no autoriza asumir que esas herramientas ya existen.
+Vue Router, Pinia, Tailwind CSS, Axios, Playwright, ESLint y Prettier
+no están instalados actualmente. La iconografía de la UI usa Lucide mediante
+`@lucide/vue`; la versión efectiva se define en `package.json`. Las demás
+dependencias solo deben incorporarse cuando una tarea concreta las necesite,
+con justificación y actualización del lockfile. La arquitectura no autoriza
+asumir que esas herramientas ya existen.
 
 ## Límites del repositorio
 
@@ -60,10 +65,10 @@ La UI funcional vive en `src/`. La automatización de agentes, la documentación
 y Grafana tienen responsabilidades distintas y no deben mezclarse con
 componentes de producto.
 
-`App.vue` muestra el `RouterView` y `main.ts` monta la aplicación con el
-router. El componente de ejemplo de Vite se eliminó al iniciar la primera
-feature real; no se deben crear capas vacías solo para completar una
-estructura ideal.
+El scaffold actual contiene `App.vue`, `main.ts`, estilos, assets y el
+componente de ejemplo de Vite. Al iniciar la primera feature real, ese ejemplo
+debe reemplazarse de forma acotada por componentes del producto; no se deben
+crear capas vacías solo para completar una estructura ideal.
 
 ## Estructura objetivo de `src/`
 
@@ -74,25 +79,36 @@ crearse anticipadamente sin una necesidad concreta.
 src/
 ├── api/                         # Cliente HTTP y funciones por contrato
 ├── features/                    # Funcionalidad específica del producto
-│   └── auth/                    # Vistas, componentes, composables y tipos de login/registro
 ├── layouts/                     # Composición compartida de páginas
-├── router/                      # Rutas reales (login y register)
+├── router/                      # Solo cuando existan rutas reales
 ├── stores/                      # Estado compartido que justifique Pinia
 ├── shared/
 │   ├── ui/                      # Primitives sin conocimiento de una feature
 │   ├── composables/
 │   ├── types/
 │   └── utils/
+├── styles/
+│   ├── tokens.css               # Fuente de verdad de valores visuales globales
+│   └── global.css               # Base global mínima de la aplicación
 ├── App.vue
 └── main.ts
 ```
 
+`tokens.css` centraliza los valores visuales globales y `global.css` contiene
+únicamente la base global de la aplicación. Los estilos específicos de vistas y
+componentes permanecen locales al componente, preferentemente mediante
+`<style scoped>`.
+
 ### `api/`
 
-Será el único punto de integración HTTP de la UI. Se prioriza `fetch` mediante
-un wrapper pequeño y tipado. Las funciones `*.api.ts` deben reflejar endpoints
-que existan en el contrato real del backend; no deben contener componentes ni
-estado visual, ni inventar rutas, payloads o respuestas.
+Es el único punto de integración HTTP de la UI. Se prioriza `fetch` mediante
+funciones pequeñas y tipadas. `src/api/dashboard.api.ts` refleja únicamente el
+contrato `GET /api/dashboard` confirmado por US-D5, con `from` y `to` opcionales.
+Las funciones `*.api.ts` no deben contener componentes ni estado visual, ni
+inventar rutas, payloads o respuestas. `useDashboardCounts` traduce la
+respuesta a `loading`, `success`, `empty` y `error`, conservando los códigos
+confirmados `401`, `422`, `429`, `500`, `503` y `504`; no agrega retry,
+polling ni transporte en tiempo real.
 
 ### `features/`
 
@@ -110,9 +126,10 @@ pertenece a su feature, no a `shared/ui`.
 
 El estado local debe permanecer en el componente o composable. Pinia solo se
 agregará para sesión, wizards que crucen rutas u otro estado compartido real.
-Vue Router ya está incorporado con la feature de autenticación (`/login` y
-`/register`); los layouts compartidos se agregarán cuando más de una feature
-necesite la misma composición de página.
+Vue Router se incorporará cuando exista más de una ruta de producto definida por
+requisitos y contratos. Los layouts del shell se incorporan cuando una
+composición raíz real lo requiere; `src/layouts/` contiene actualmente los
+patrones compartidos de navegación y encabezado de US-D5.
 
 ## Flujo de datos
 
@@ -130,9 +147,10 @@ Cliente HTTP compartido
 Backend del sistema
 ```
 
-El scaffold actual todavía no implementa este flujo. Las decisiones de
+El flujo de counts de dashboard implementa este recorrido. Las decisiones de
 autenticación, errores, polling o actualización en tiempo real deben basarse
-en el contrato del backend correspondiente.
+en el contrato del backend correspondiente; para US-D5 no se agregan polling,
+WebSocket, SSE ni retry automático.
 
 ## Integración y contratos
 
@@ -163,13 +181,12 @@ usuarios, correos o títulos como labels Prometheus.
 Los comandos deben salir de los scripts reales de `package.json`:
 
 ```sh
-npm install
+npm ci
+npm test
 npm run build
 ```
 
-`npm run build` ejecuta el type-check de `vue-tsc` y el build de Vite. No hay
-scripts frontend de lint o tests configurados todavía; no se deben declarar
-como evidencia hasta que una tarea los agregue. La fábrica Python se valida de
+`npm run build` ejecuta el type-check de `vue-tsc` y el build de Vite. Vitest ejecuta las pruebas con `npm test`. No hay script de lint. La fábrica Python se valida de
 forma independiente con:
 
 ```sh
@@ -181,6 +198,8 @@ python -m pytest -q agents/tests
 
 - `AGENTS.md`: reglas operativas obligatorias para agentes.
 - `docs/architecture.md`: límites y decisiones de arquitectura frontend.
+- `docs/design-system.md`: reglas visuales, semántica de tokens, accesibilidad
+  y criterios de evolución de la interfaz.
 - `docs/agentic-development.md`: ciclo, harness, orquestador y evidencia.
 - `docs/grafana.md`: operación de la observabilidad técnica.
 - `tasks/*.jsonl`: alcance, criterios y validaciones de cada tarea.
