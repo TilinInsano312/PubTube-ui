@@ -71,7 +71,9 @@ comprueba por HTTP que Nginx sirve el HTML generado.
 
 Antes de integrar en `develop`, definir `VITE_API_BASE_URL` en Settings →
 Secrets and variables → Actions → Variables con la URL pública del Gateway
-accesible desde el navegador. Vite incorpora este valor al bundle durante
+accesible desde el navegador. Para la VPS con proxy HTTPS usar `/` para que
+las peticiones a `/api/` compartan origen, protocolo y puerto con la UI.
+Vite incorpora este valor al bundle durante
 el build. No incluir secretos. Los proxies de desarrollo no se aplican en Nginx.
 
 Solo un push a `develop` con todas las validaciones aprobadas publica

@@ -1,10 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiRequest } from './http'
+import { ApiError, apiFetch, apiRequest } from './http'
 import { duplicateContentId } from '../../features/studio/api/content.api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+})
+
+describe('proxy del mismo origen', () => {
+  it('conserva el protocolo y el puerto de la página para las cookies de sesión', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', '/')
+    const request = vi.fn().mockResolvedValue(new Response())
+    vi.stubGlobal('fetch', request)
+    await apiFetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+    expect(request).toHaveBeenCalledWith('/api/auth/refresh', expect.objectContaining({ credentials: 'include' }))
+    expect(() => apiFetch('//example.org/api/content')).toThrow()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('errores de la API de contenido', () => {
