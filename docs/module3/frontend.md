@@ -8,10 +8,11 @@ del Módulo 3 (Publicación y Programación, Equipo C, repositorio
 
 ## Pantallas implementadas
 
-1. **Sesión (barra superior).** Botón *Iniciar sesión* con un diálogo de
-   login y registro. Con sesión abierta muestra el nombre de la cuenta y un
-   botón para cerrar sesión. Al abrir la app intenta recuperar la sesión con
-   la cookie.
+1. **Sesión.** La app arranca en la pantalla completa de login (`/#/login`),
+   con enlace a la de registro (`/#/register`); el Studio solo se muestra con
+   sesión. Al abrir la app intenta recuperar la sesión con la cookie y, si
+   sigue vigente, entra directo al Studio. En la barra superior se ven el
+   nombre de la cuenta y el botón para cerrar sesión, que vuelve al login.
 2. **Programar publicación (editor de metadatos).** Reemplaza la tarjeta que
    estaba deshabilitada. Pide fecha, hora y zona horaria IANA, con atajos de
    *En 2 min* y *En 1 hora*. Solo se habilita con sesión y con un `contentId`
