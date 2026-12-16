@@ -46,12 +46,16 @@ function correlationId(): string {
 }
 
 function backendUrl(path: string): string {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
+  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (baseUrl === '/') {
+    if (!path.startsWith('/api/') || path.includes('\\')) throw new Error('Ruta de API inválida.')
+    return path
+  }
   if (!baseUrl) {
     throw new Error('Configura VITE_API_BASE_URL para conectar con la API de PubTube.')
   }
 
-  return `${baseUrl}${path}`
+  return `${baseUrl.replace(/\/+$/, '')}${path}`
 }
 
 export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
