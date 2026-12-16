@@ -8,17 +8,18 @@ que se esté ejecutando.
 
 El frontend Vue ya está inicializado como un scaffold funcional de Vite y cuenta
 con una base de sistema visual, el shell de US-D5 y el primer cliente HTTP de
-counts. El repositorio aún no contiene routing ni estado global. Por eso este
+counts. El routing se limita a la sesión y aún no hay estado global. Por eso este
 documento separa explícitamente lo que existe de lo que queda planificado:
 
 - **Implementado:** Vue 3, Vite, TypeScript, Composition API, `<script setup>`,
   tokens de diseño base, estilos globales base, los patrones `AppShell`,
   `NavigationRail` y `Topbar` en `src/layouts/`, el cliente tipado de counts de
-  dashboard en `src/api/`, y scripts npm `dev`, `build`, `preview`, `test` y `test:watch`.
+  dashboard en `src/api/`, Vue Router con las pantallas de login y registro
+  (`src/router/`), y scripts npm `dev`, `build`, `preview`, `test` y `test:watch`.
 - **Implementado fuera de Vue:** provisioning de Grafana y su compose de
   observabilidad; Grafana es la UI técnica y consume Prometheus del backend.
 - **Planificado:** features de producto adicionales, cliente API para contratos
-  aún no confirmados, Vue Router, Pinia, estilos/componentes de UI adicionales
+  aún no confirmados, Pinia, estilos/componentes de UI adicionales
   y pruebas de extremo a extremo.
 - **No disponible en este repositorio:** el backend, sus endpoints efectivos,
   RabbitMQ, PostgreSQL y los contratos funcionales completos. No deben
@@ -33,6 +34,7 @@ documento separa explícitamente lo que existe de lo que queda planificado:
 | UI | Vue 3 | Instalada en `package.json` |
 | Build/dev server | Vite | Instalado y validado con `npm run build` |
 | Lenguaje | TypeScript | Configurado con `vue-tsc` |
+| Routing | Vue Router (historial con hash) | `/login`, `/register` y el Studio en `/` |
 | Estilo de componentes | Composition API y `<script setup>` | Usado por el scaffold |
 | Sistema visual base | `src/styles/tokens.css` y `src/styles/global.css` | Implementado |
 | Iconografía | Lucide para Vue mediante `@lucide/vue` | Instalada en `package.json` |
@@ -41,7 +43,7 @@ documento separa explícitamente lo que existe de lo que queda planificado:
 
 ### Dependencias que todavía no forman parte del proyecto
 
-Vue Router, Pinia, Tailwind CSS, Axios, Playwright, ESLint y Prettier
+Pinia, Tailwind CSS, Axios, Playwright, ESLint y Prettier
 no están instalados actualmente. La iconografía de la UI usa Lucide mediante
 `@lucide/vue`; la versión efectiva se define en `package.json`. Las demás
 dependencias solo deben incorporarse cuando una tarea concreta las necesite,
@@ -80,7 +82,7 @@ src/
 ├── api/                         # Cliente HTTP y funciones por contrato
 ├── features/                    # Funcionalidad específica del producto
 ├── layouts/                     # Composición compartida de páginas
-├── router/                      # Solo cuando existan rutas reales
+├── router/                      # Rutas y guardia de sesión
 ├── stores/                      # Estado compartido que justifique Pinia
 ├── shared/
 │   ├── ui/                      # Primitives sin conocimiento de una feature
@@ -126,9 +128,12 @@ pertenece a su feature, no a `shared/ui`.
 
 El estado local debe permanecer en el componente o composable. Pinia solo se
 agregará para sesión, wizards que crucen rutas u otro estado compartido real.
-Vue Router se incorporará cuando exista más de una ruta de producto definida por
-requisitos y contratos. Los layouts del shell se incorporan cuando una
-composición raíz real lo requiere; `src/layouts/` contiene actualmente los
+Vue Router define tres rutas: `/login` y `/register` (pantallas completas, solo
+sin sesión) y `/` (el Studio, solo con sesión). La guardia de `src/router/`
+recupera la sesión con la cookie antes de decidir, así que la app siempre
+empieza en el login si no hay sesión. Usa historial con hash (`/#/login`)
+porque la imagen de nginx no reenvía rutas a `index.html`. Los layouts del
+shell se incorporan cuando una composición raíz real lo requiere; `src/layouts/` contiene actualmente los
 patrones compartidos de navegación y encabezado de US-D5.
 
 ## Flujo de datos

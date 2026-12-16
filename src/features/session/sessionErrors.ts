@@ -1,5 +1,10 @@
 import { ApiError } from '../../shared/api/http'
 
+/** Límites de `POST /api/auth/register` del Módulo 3 (RegisterRequest). */
+export const DISPLAY_NAME_MAX_LENGTH = 80
+export const PASSWORD_MIN_LENGTH = 8
+export const PASSWORD_MAX_LENGTH = 128
+
 /** Traduce los errores de `/api/auth/*` a mensajes para la persona. */
 export function sessionErrorMessage(error: unknown, action: 'login' | 'register'): string {
   if (error instanceof ApiError) {
@@ -13,6 +18,7 @@ export function sessionErrorMessage(error: unknown, action: 'login' | 'register'
   return error instanceof Error ? error.message : 'No se pudo completar la operación.'
 }
 
+/** Mismo patrón que valida el backend: un solo @ y un punto en el dominio. */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function isEmail(value: string): boolean {
