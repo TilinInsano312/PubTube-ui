@@ -82,10 +82,12 @@ Decisiones de integración:
 
 ## Gateway
 
-El gateway `develop` todavía no publica `register`, `login`, `refresh` ni
-`logout` (issue #11): responde 401 sin JWT. El parche está en
-`docs/gateway-auth-usuarios.md` del repositorio `DPMod3-2026`. Hasta que se
-integre, la sesión solo funciona en local con el proxy de Vite.
+El Gateway de M4 publica registro, login, refresh y logout sin JWT y
+protege `GET /api/auth/me` con Bearer. Configurar `VITE_API_BASE_URL` con
+el origen HTTPS del Gateway, sin el sufijo `/api`. M3 usa una cookie Secure
+en producción. Con HTTP el navegador puede perder la sesión al recargar.
+Si hay dos orígenes, autorizar el de la UI en `GATEWAY_CORS_ORIGINS` y
+`AUTH_ALLOWED_ORIGINS`.
 
 Si la UI queda en otro dominio que el gateway, hace falta CORS con
 credenciales y `AUTH_COOKIE_SAMESITE=none` en el Módulo 3. Lo recomendado es

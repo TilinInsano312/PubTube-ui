@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, toRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { AlertCircle, ArrowRight, Play } from '@lucide/vue'
 import AuthLayout from '../components/AuthLayout.vue'
 import AuthField from '../components/AuthField.vue'
@@ -13,9 +13,7 @@ import {
   isEmail,
   sessionErrorMessage,
 } from '../sessionErrors'
-import { safeRedirect } from '../../../router'
 
-const router = useRouter()
 const route = useRoute()
 const { signUp } = useSession()
 
@@ -44,7 +42,6 @@ async function onSubmit(): Promise<void> {
   errorMessage.value = ''
   try {
     await signUp({ displayName: form.displayName.trim(), email: form.email.trim(), password: form.password }, form.remember)
-    await router.replace(safeRedirect(route.query.redirect))
   } catch (error) {
     errorMessage.value = sessionErrorMessage(error, 'register')
   } finally {

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { AlertCircle, CircleDashed, RefreshCw, Wifi, WifiOff } from '@lucide/vue'
 import type { ActivitySource } from '../api/activity-source'
-import { createMockActivitySource } from '../api/activity-source'
+import { createGatewayActivitySource } from '../api/gateway-activity-source'
 import { formatActivityDate, type ActivityFilters, type ProjectedActivity } from '../model/activity'
 import { useTimeline } from '../model/use-timeline'
 import ActivityDetail from './ActivityDetail.vue'
@@ -12,7 +12,7 @@ import ActivityGroup from './ActivityGroup.vue'
 const props = withDefaults(defineProps<{
   source?: ActivitySource
 }>(), {
-  source: () => createMockActivitySource(),
+  source: createGatewayActivitySource,
 })
 
 const timeline = useTimeline({ source: props.source })
@@ -42,7 +42,7 @@ const statusLabel = computed(() => {
   if (connectionState.value === 'connecting') {
     return 'Conectando…'
   }
-  if (hasStaleData.value) {
+  if (hasStaleData.value || connectionState.value === 'disconnected') {
     return 'Desconectado'
   }
   return 'En directo'
@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
         <p>Consulta los eventos editoriales agrupados por referencia de seguimiento.</p>
       </div>
       <div class="timeline-view__status" :class="{ 'timeline-view__status--stale': hasStaleData }" aria-live="polite">
-        <Wifi v-if="!hasStaleData" :size="17" aria-hidden="true" />
+        <Wifi v-if="!hasStaleData && connectionState !== 'disconnected'" :size="17" aria-hidden="true" />
         <WifiOff v-else :size="17" aria-hidden="true" />
         <span>{{ statusLabel }}</span>
       </div>
@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
 
     <div class="timeline-view__notice" role="note">
       <CircleDashed :size="17" aria-hidden="true" />
-      <span><strong>Fuente simulada.</strong> La presentación conserva el contrato del envelope y podrá conectarse al stream autorizado cuando exista.</span>
+      <span>Se muestran los eventos recibidos del Gateway. El historial completo no está disponible.</span>
     </div>
 
     <div v-if="hasStaleData" class="timeline-view__stale" role="status">
@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
 
     <div v-else-if="status === 'error'" class="timeline-view__error" role="alert">
       <AlertCircle :size="18" aria-hidden="true" />
-      <span>No se pudo cargar la actividad. Intenta de nuevo.</span>
+      <span>{{ timeline.errorMessage.value || 'No se pudo cargar la actividad. Intenta de nuevo.' }}</span>
       <button type="button" @click="timeline.retry"><RefreshCw :size="16" aria-hidden="true" /> Reintentar</button>
     </div>
 
@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
         <div v-if="status === 'loading'" class="timeline-view__state" role="status">
           <RefreshCw class="timeline-view__spin" :size="20" aria-hidden="true" />
           <strong>Cargando actividad…</strong>
-          <span>Estamos preparando el historial.</span>
+          <span>Conectando con el Gateway.</span>
         </div>
 
         <div v-else-if="status === 'empty'" class="timeline-view__state" role="status">

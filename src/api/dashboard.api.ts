@@ -1,3 +1,5 @@
+import { ApiError, apiRequest } from '../shared/api/http'
+import { useSession } from '../features/session/useSession'
 import type {
   DashboardCounts,
   DashboardCountsResponse,
@@ -18,8 +20,6 @@ const DASHBOARD_ERROR_CODES: Record<DashboardHttpStatus, DashboardErrorCode> = {
   503: 'DASHBOARD_UNAVAILABLE',
   504: 'DASHBOARD_TIMEOUT',
 }
-
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/+$/, '')
 
 export class DashboardApiError extends Error {
   readonly code: DashboardErrorCode
@@ -69,7 +69,7 @@ function buildDashboardUrl(query: DashboardDateQuery = {}): string {
   }
 
   const queryString = params.toString()
-  const endpoint = `${API_BASE_URL}/dashboard`
+  const endpoint = '/api/dashboard'
   return queryString ? `${endpoint}?${queryString}` : endpoint
 }
 
@@ -77,37 +77,25 @@ export async function getDashboardCounts(
   query: DashboardDateQuery = {},
   signal?: AbortSignal,
 ): Promise<DashboardCounts> {
-  let response: Response
-
+  const { withSession } = useSession()
+  let payload: unknown
   try {
-    response = await fetch(buildDashboardUrl(query), {
-      headers: {
-        Accept: 'application/json',
-      },
-      method: 'GET',
+    payload = await withSession(() => apiRequest<unknown>(buildDashboardUrl(query), {
+      headers: { Accept: 'application/json' },
       signal,
-    })
-  } catch {
+    }))
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const code = isDashboardHttpStatus(error.status)
+        ? DASHBOARD_ERROR_CODES[error.status]
+        : 'DASHBOARD_ERROR'
+      throw new DashboardApiError(code, error.status)
+    }
     throw new DashboardApiError('NETWORK_ERROR')
   }
 
-  if (!response.ok) {
-    const code = isDashboardHttpStatus(response.status)
-      ? DASHBOARD_ERROR_CODES[response.status]
-      : 'DASHBOARD_ERROR'
-    throw new DashboardApiError(code, response.status)
-  }
-
-  let payload: unknown
-
-  try {
-    payload = await response.json()
-  } catch {
-    throw new DashboardApiError('INVALID_RESPONSE', response.status)
-  }
-
   if (!isDashboardCountsResponse(payload)) {
-    throw new DashboardApiError('INVALID_RESPONSE', response.status)
+    throw new DashboardApiError('INVALID_RESPONSE', 200)
   }
 
   return payload.data
