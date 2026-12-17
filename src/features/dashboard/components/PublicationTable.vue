@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { useId } from 'vue'
 import { StatusBadge, StatusTab } from '../../../shared/ui'
 import type { PublicationListItem, PublicationStatus, PublicationStatusFilter } from '../dashboard.types'
 
@@ -7,6 +7,8 @@ const props = withDefaults(
   defineProps<{
     items: PublicationListItem[]
     loading?: boolean
+    activeStatus: PublicationStatusFilter
+    counts: Partial<Record<PublicationStatusFilter, number>>
     emptyTitle?: string
     emptyDescription?: string
   }>(),
@@ -21,7 +23,6 @@ const emit = defineEmits<{
   select: [status: PublicationStatusFilter]
 }>()
 
-const activeStatus = ref<PublicationStatusFilter>('all')
 const titleId = useId()
 
 const statusMetadata: Record<
@@ -40,37 +41,16 @@ const tabs: { status: PublicationStatusFilter; label: string }[] = [
   { status: 'failed', label: statusMetadata.failed.tabLabel },
 ]
 
-const visibleItems = computed(() => {
-  if (activeStatus.value === 'all') {
-    return props.items
-  }
-
-  return props.items.filter((item) => item.status === activeStatus.value)
-})
-
-function countFor(status: PublicationStatusFilter): number {
-  if (status === 'all') {
-    return props.items.length
-  }
-
-  return props.items.filter((item) => item.status === status).length
-}
-
-function selectStatus(status: PublicationStatusFilter): void {
-  activeStatus.value = status
-  emit('select', status)
-}
-
 function emptyTitle(): string {
   if (props.emptyTitle) {
     return props.emptyTitle
   }
 
-  if (activeStatus.value === 'all') {
+  if (props.activeStatus === 'all') {
     return 'No hay publicaciones en este período.'
   }
 
-  return `No hay publicaciones ${statusMetadata[activeStatus.value].tabLabel.toLowerCase()} en este período.`
+  return `No hay publicaciones ${statusMetadata[props.activeStatus].tabLabel.toLowerCase()} en este período.`
 }
 
 function emptyDescription(): string {
@@ -78,7 +58,7 @@ function emptyDescription(): string {
     return props.emptyDescription
   }
 
-  return activeStatus.value === 'all'
+  return props.activeStatus === 'all'
     ? 'Prueba con otro rango de fechas.'
     : 'Prueba con otro estado o rango de fechas.'
 }
@@ -100,10 +80,10 @@ function emptyDescription(): string {
         v-for="tab in tabs"
         :key="tab.status"
         :label="tab.label"
-        :count="countFor(tab.status)"
+        :count="props.counts[tab.status]"
         :active="activeStatus === tab.status"
         :disabled="props.loading"
-        @select="selectStatus(tab.status)"
+        @select="emit('select', tab.status)"
       />
     </div>
 
@@ -116,7 +96,7 @@ function emptyDescription(): string {
       </span>
     </div>
 
-    <div v-else-if="visibleItems.length === 0" class="publication-table__empty" role="status">
+    <div v-else-if="props.items.length === 0" class="publication-table__empty" role="status">
       <h3>{{ emptyTitle() }}</h3>
       <p>{{ emptyDescription() }}</p>
     </div>
@@ -134,7 +114,7 @@ function emptyDescription(): string {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in visibleItems" :key="item.id">
+          <tr v-for="item in props.items" :key="item.id">
             <th scope="row">
               <span class="publication-table__content-label">{{ item.contentLabel }}</span>
               <span v-if="item.contentId" class="publication-table__content-id">

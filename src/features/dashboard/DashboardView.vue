@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onActivated, reactive, ref } from 'vue'
 import type { DashboardErrorCode } from '../../api/dashboard.types'
 import { Button } from '../../shared/ui'
 import DashboardFilters from './components/DashboardFilters.vue'
 import KpiSummary from './components/KpiSummary.vue'
 import PublicationTable from './components/PublicationTable.vue'
-import type { DashboardDateFilters } from './dashboard.types'
+import type { DashboardDateFilters, PublicationStatusFilter } from './dashboard.types'
 import { useDashboardCounts } from './useDashboardCounts'
 
 const defaultFilters: DashboardDateFilters = {
@@ -16,6 +16,20 @@ const defaultFilters: DashboardDateFilters = {
 const filters = reactive<DashboardDateFilters>({ ...defaultFilters })
 const dashboard = useDashboardCounts()
 const counts = dashboard.counts
+const pageSize = 50
+const appliedDates = ref<DashboardDateFilters>({ ...defaultFilters })
+const activeStatus = ref<PublicationStatusFilter>('all')
+const offset = ref(0)
+const items = computed(() => (counts.value.items ?? []).map(row => ({
+  id: row.publication_id,
+  contentLabel: row.content_id,
+  status: row.state,
+  scheduledAt: row.scheduled_at,
+})))
+const total = computed(() => counts.value.scheduled + counts.value.published + counts.value.failed)
+const tabCounts = computed(() => activeStatus.value === 'all'
+  ? { all: total.value, scheduled: counts.value.scheduled, published: counts.value.published, failed: counts.value.failed }
+  : { [activeStatus.value]: total.value })
 
 const errorCopy: Record<DashboardErrorCode, { title: string; description: string }> = {
   UNAUTHORIZED: {
@@ -37,6 +51,10 @@ const errorCopy: Record<DashboardErrorCode, { title: string; description: string
   DASHBOARD_UNAVAILABLE: {
     title: 'Dashboard no disponible',
     description: 'Los datos de publicaciones no están disponibles en este momento.',
+  },
+  DASHBOARD_NOT_SYNCHRONIZED: {
+    title: 'Dashboard pendiente de sincronización',
+    description: 'Los datos de publicaciones aparecerán cuando termine la sincronización.',
   },
   DASHBOARD_TIMEOUT: {
     title: 'No pudimos cargar el dashboard.',
@@ -64,45 +82,57 @@ const isBusy = computed(
   () => dashboard.state.value === 'idle' || dashboard.isLoading.value,
 )
 
-const hasCounts = computed(() => {
-  const counts = dashboard.counts.value
-  return counts.scheduled + counts.published + counts.failed > 0
-})
-
 const isError = computed(() => dashboard.state.value === 'error')
 
 const currentErrorCopy = computed(
   () => errorCopy[dashboard.error.value?.code ?? 'NETWORK_ERROR'],
 )
 
-const detailEmptyTitle = computed(() =>
-  hasCounts.value ? 'Detalle de publicaciones no disponible' : '',
-)
-
-const detailEmptyDescription = computed(() =>
-  hasCounts.value
-    ? 'Puedes consultar los totales, pero aún no hay detalles por publicación.'
-    : '',
-)
+const totalsOnly = computed(() => !isBusy.value && counts.value.items === undefined)
 
 async function loadDashboard(): Promise<void> {
-  if (dateRangeError.value) {
-    return
-  }
-
   await dashboard.load({
-    from: filters.from || undefined,
-    to: filters.to || undefined,
+    from: appliedDates.value.from || undefined,
+    to: appliedDates.value.to || undefined,
+    state: activeStatus.value === 'all' ? undefined : activeStatus.value,
+    limit: pageSize,
+    offset: offset.value,
   })
+  if (isError.value || isBusy.value) return
+  if (counts.value.items === undefined) {
+    offset.value = 0
+  } else if (offset.value > 0 && offset.value >= total.value) {
+    offset.value = 0
+    await loadDashboard()
+  }
 }
 
-function resetFilters(): void {
-  filters.from = defaultFilters.from
-  filters.to = defaultFilters.to
+function applyFilters(): void {
+  if (dateRangeError.value) return
+  appliedDates.value = { ...filters }
+  offset.value = 0
   void loadDashboard()
 }
 
-onMounted(() => {
+function resetFilters(): void {
+  Object.assign(filters, defaultFilters)
+  activeStatus.value = 'all'
+  applyFilters()
+}
+
+function selectStatus(status: PublicationStatusFilter): void {
+  if (activeStatus.value === status) return
+  activeStatus.value = status
+  offset.value = 0
+  void loadDashboard()
+}
+
+function changePage(nextOffset: number): void {
+  offset.value = nextOffset
+  void loadDashboard()
+}
+
+onActivated(() => {
   void loadDashboard()
 })
 
@@ -120,10 +150,10 @@ defineExpose({ isBusy, loadDashboard })
       @update:from="filters.from = $event"
       @update:to="filters.to = $event"
       @reset="resetFilters"
-      @apply="loadDashboard"
+      @apply="applyFilters"
     />
 
-    <KpiSummary :counts="counts" :loading="isBusy" />
+    <KpiSummary v-if="!isError" :counts="counts" :loading="isBusy" />
 
     <section v-if="isError" class="dashboard-error" role="alert" aria-labelledby="dashboard-error-title">
       <h2 id="dashboard-error-title" class="dashboard-error__title">
@@ -137,15 +167,37 @@ defineExpose({ isBusy, loadDashboard })
 
     <PublicationTable
       v-else
-      :items="[]"
+      :items="items"
+      :active-status="activeStatus"
+      :counts="isBusy ? {} : tabCounts"
       :loading="isBusy"
-      :empty-title="detailEmptyTitle"
-      :empty-description="detailEmptyDescription"
+      :empty-title="totalsOnly ? 'Detalle de publicaciones no disponible' : ''"
+      :empty-description="totalsOnly ? 'Puedes consultar los totales, pero aún no hay detalles por publicación.' : ''"
+      @select="selectStatus"
     />
+    <nav v-if="!isError && counts.items && (offset > 0 || total > (counts.limit ?? pageSize))"
+      class="dashboard-pagination" aria-label="Paginación de publicaciones"
+    >
+      <Button variant="secondary" :disabled="isBusy || offset === 0"
+        @click="changePage(Math.max(0, offset - (counts.limit ?? pageSize)))"
+      >Anterior</Button>
+      <span aria-live="polite">{{ items.length ? offset + 1 : 0 }}–{{ offset + items.length }} de {{ total }}</span>
+      <Button variant="secondary" :disabled="isBusy || offset + (counts.limit ?? pageSize) >= total"
+        @click="changePage(offset + (counts.limit ?? pageSize))"
+      >Siguiente</Button>
+    </nav>
   </div>
 </template>
 
 <style scoped>
+.dashboard-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .dashboard-workspace {
   display: grid;
   gap: var(--space-6);
