@@ -9,7 +9,7 @@ describe('navegación de PubTube Studio', () => {
     vi.unstubAllGlobals()
   })
 
-  it('carga el panel bajo demanda y conecta su menú sin repetir la consulta', async () => {
+  it('carga el panel bajo demanda y conecta su menú y actualiza al regresar', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const request = vi.spyOn(dashboardApi, 'getDashboardCounts').mockRejectedValue(new Error('Sin conexión'))
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Sin conexión')))
@@ -34,7 +34,7 @@ describe('navegación de PubTube Studio', () => {
     await wrapper.get('[aria-label="Biblioteca"]').trigger('click')
     expect(panel.isVisible()).toBe(true)
     await panel.trigger('click')
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledTimes(2)
     await wrapper.get('.app-shell [aria-label="Biblioteca"]').trigger('click')
     expect(wrapper.get('.studio-content').attributes('aria-label')).toBe('Biblioteca')
     expect(panel.isVisible()).toBe(true)

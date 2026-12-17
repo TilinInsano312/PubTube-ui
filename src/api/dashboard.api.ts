@@ -1,7 +1,9 @@
 import { ApiError, apiRequest } from '../shared/api/http'
 import { useSession } from '../features/session/useSession'
 import type {
-  DashboardCounts,
+  DashboardData,
+  DashboardPublication,
+  DashboardPublicationState,
   DashboardCountsResponse,
   DashboardErrorCode,
   DashboardHttpStatus,
@@ -10,6 +12,9 @@ import type {
 export interface DashboardDateQuery {
   from?: string
   to?: string
+  state?: DashboardPublicationState
+  limit?: number
+  offset?: number
 }
 
 const DASHBOARD_ERROR_CODES: Record<DashboardHttpStatus, DashboardErrorCode> = {
@@ -50,11 +55,23 @@ function isDashboardCountsResponse(value: unknown): value is DashboardCountsResp
   }
 
   const counts = data as Record<string, unknown>
-  return (
-    typeof counts.scheduled === 'number' &&
-    typeof counts.published === 'number' &&
-    typeof counts.failed === 'number'
-  )
+  const validCount = (count: unknown): count is number =>
+    typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
+
+  if (![counts.scheduled, counts.published, counts.failed].every(validCount)) return false
+  if (counts.items === undefined) return true
+  return Array.isArray(counts.items) && counts.items.every(isPublication)
+    && validCount(counts.limit) && counts.limit > 0 && counts.limit <= 100
+    && validCount(counts.offset)
+}
+
+function isPublication(value: unknown): value is DashboardPublication {
+  if (!value || typeof value !== 'object') return false
+  const row = value as Record<string, unknown>
+  return typeof row.publication_id === 'string' && Boolean(row.publication_id.trim())
+    && typeof row.content_id === 'string' && Boolean(row.content_id.trim())
+    && (row.state === 'scheduled' || row.state === 'published' || row.state === 'failed')
+    && typeof row.scheduled_at === 'string' && Number.isFinite(Date.parse(row.scheduled_at))
 }
 
 function buildDashboardUrl(query: DashboardDateQuery = {}): string {
@@ -68,6 +85,10 @@ function buildDashboardUrl(query: DashboardDateQuery = {}): string {
     params.set('to', query.to)
   }
 
+  if (query.state) params.set('state', query.state)
+  if (query.limit !== undefined) params.set('limit', String(query.limit))
+  if (query.offset !== undefined) params.set('offset', String(query.offset))
+
   const queryString = params.toString()
   const endpoint = '/api/dashboard'
   return queryString ? `${endpoint}?${queryString}` : endpoint
@@ -76,7 +97,7 @@ function buildDashboardUrl(query: DashboardDateQuery = {}): string {
 export async function getDashboardCounts(
   query: DashboardDateQuery = {},
   signal?: AbortSignal,
-): Promise<DashboardCounts> {
+): Promise<DashboardData> {
   const { withSession } = useSession()
   let payload: unknown
   try {
@@ -86,6 +107,9 @@ export async function getDashboardCounts(
     }))
   } catch (error) {
     if (error instanceof ApiError) {
+      if (error.status === 503 && error.code === 'DASHBOARD_NOT_SYNCHRONIZED') {
+        throw new DashboardApiError('DASHBOARD_NOT_SYNCHRONIZED', 503)
+      }
       const code = isDashboardHttpStatus(error.status)
         ? DASHBOARD_ERROR_CODES[error.status]
         : 'DASHBOARD_ERROR'
