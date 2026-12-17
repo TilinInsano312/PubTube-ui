@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { MockActivitySource } from '../api/activity-source'
 import type { ActivityEnvelope } from '../model/activity'
 import TimelineView from './TimelineView.vue'
@@ -19,6 +19,8 @@ function followUp(): ActivityEnvelope {
 
 describe('TimelineView', () => {
   afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
     vi.useRealTimers()
   })
@@ -85,4 +87,52 @@ describe('TimelineView', () => {
     expect(wrapper.text()).toContain('Reintentar')
     source.close()
   })
+
+  it('consulta el historial, ordena los eventos y elimina duplicados del SSE', async () => {
+    const reference = '00112233-4455-4677-8899-aabbccddeeff'
+    const later = { ...followUp(), correlationId: reference }
+    const earlier = { ...later, id: 'earlier-event', timestamp: '2026-12-08T19:00:00Z' }
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      correlationId: reference,
+      events: [later, { ...earlier, correlationId: undefined, correlation_id: reference }],
+    })))
+    vi.stubGlobal('fetch', fetch)
+    vi.stubEnv('VITE_API_BASE_URL', '/')
+    const source = new MockActivitySource({ initialDelay: 0, followUpEvent: null })
+    const wrapper = mount(TimelineView, { props: { source } })
+    await wrapper.get('#activity-history-reference').setValue(reference.toUpperCase())
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls[0][0]).toBe(`/api/events/${reference}`)
+    source.emit(later)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('[data-event-id]').map((row) => row.attributes('data-event-id')))
+      .toEqual([earlier.id, later.id])
+    wrapper.unmount()
+    source.close()
+  })
+
+  it.each([
+    [404, 'No se encontraron eventos para esta referencia.'],
+    [403, 'No se encontraron eventos para esta referencia.'],
+    [503, 'El historial no está disponible. Intenta de nuevo.'],
+  ])('maneja HTTP %s sin detener el SSE', async (status, message) => {
+    const reference = '00112233-4455-4677-8899-aabbccddeeff'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status })))
+    vi.stubEnv('VITE_API_BASE_URL', '/')
+    const source = new MockActivitySource({ initialDelay: 0, followUpEvent: null })
+    const wrapper = mount(TimelineView, { props: { source } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.get('#activity-history-reference').setValue(reference)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain(message)
+    const liveEvent = { ...followUp(), correlationId: reference }
+    source.emit(liveEvent)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find(`[data-event-id="${liveEvent.id}"]`).exists()).toBe(true)
+    wrapper.unmount()
+    source.close()
+  })
+
 })

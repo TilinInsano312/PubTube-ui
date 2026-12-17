@@ -2,19 +2,8 @@ import { createParser } from 'eventsource-parser'
 import { ApiError, apiFetch } from '../../../shared/api/http'
 import { useSession } from '../../session/useSession'
 import type { ActivityEnvelope } from '../model/activity'
+import { readActivityEnvelope } from './activity-envelope'
 import type { ActivitySource } from './activity-source'
-
-function decode(data: string): ActivityEnvelope | null {
-  let item: ActivityEnvelope
-  try { item = JSON.parse(data) } catch { return null }
-  if (!item || ![item.id, item.type, item.timestamp, item.correlationId, item.source]
-    .every(value => typeof value === 'string' && value.trim()) ||
-    !Number.isFinite(Date.parse(item.timestamp)) ||
-    !Number.isInteger(item.version) || item.version < 1 ||
-    (item.causationId != null && typeof item.causationId !== 'string') ||
-    (item.payload != null && (typeof item.payload !== 'object' || Array.isArray(item.payload)))) return null
-  return { ...item, causationId: item.causationId ?? null }
-}
 
 async function open(cursor: string, signal: AbortSignal) {
   signal.throwIfAborted()
@@ -49,7 +38,8 @@ export function createGatewayActivitySource(): ActivitySource {
             onRetry(ms) { delay = Math.max(1000, Math.min(ms, 60000)) },
             onEvent({ event, id, data }) {
               if (event === 'error') throw new Error('Error de transporte')
-              const item = decode(data)
+              let item: ActivityEnvelope | null
+              try { item = readActivityEnvelope(JSON.parse(data)) } catch { return }
               if (!item || item.id !== id || item.type !== event) return
               observer.onEvents([item])
               cursor = item.id

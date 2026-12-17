@@ -22,6 +22,7 @@ export interface UseTimelineOptions {
 
 export function useTimeline({ source }: UseTimelineOptions) {
   const receivedEvents = ref<ActivityEnvelope[]>([])
+  const historyEvents = ref<ActivityEnvelope[]>([])
   const queuedEventIds = ref<string[]>([])
   const filters = ref<ActivityFilters>(defaultActivityFilters())
   const connectionState = ref<ActivityConnectionState>('connecting')
@@ -32,13 +33,16 @@ export function useTimeline({ source }: UseTimelineOptions) {
   let subscription: { close: () => void } | null = null
 
   const queuedIds = computed(() => new Set(queuedEventIds.value))
-  const allProjection = computed(() => projectActivityEvents(receivedEvents.value))
+  const allProjection = computed(() => projectActivityEvents([...receivedEvents.value, ...historyEvents.value]))
   const displayedProjection = computed(() => projectActivityEvents(
-    receivedEvents.value.filter((event) => !queuedIds.value.has(event.id)),
+    [...receivedEvents.value.filter((event) => !queuedIds.value.has(event.id)), ...historyEvents.value],
   ))
   const visibleGroups = computed(() => filterActivityGroups(displayedProjection.value.groups, filters.value))
   const displayedEvents = computed(() => visibleGroups.value.flatMap((group) => group.events))
-  const queuedEvents = computed(() => allProjection.value.events.filter((event) => queuedIds.value.has(event.id)))
+  const historyIds = computed(() => new Set(historyEvents.value.map((event) => event.id)))
+  const queuedEvents = computed(() => allProjection.value.events.filter((event) =>
+    queuedIds.value.has(event.id) && !historyIds.value.has(event.id),
+  ))
   const visibleQueuedEvents = computed(() => queuedEvents.value.filter((event) => matchesActivityFilters(event, filters.value)))
   const lastActivityAt = computed(() => {
     const events = allProjection.value.events
@@ -155,6 +159,7 @@ export function useTimeline({ source }: UseTimelineOptions) {
     lastActivityAt,
     setAtTop,
     setDetailOpen,
+    setHistoryEvents(events: ActivityEnvelope[]) { historyEvents.value = events },
     setFilters,
     status,
     visibleGroups,
