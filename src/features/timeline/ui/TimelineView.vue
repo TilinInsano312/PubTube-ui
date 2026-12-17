@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { AlertCircle, CircleDashed, RefreshCw, Wifi, WifiOff } from '@lucide/vue'
+import { correlationUuid, fetchActivityHistory } from '../api/activity-history'
 import type { ActivitySource } from '../api/activity-source'
 import { createGatewayActivitySource } from '../api/gateway-activity-source'
 import { formatActivityDate, type ActivityFilters, type ProjectedActivity } from '../model/activity'
@@ -26,6 +27,48 @@ const {
   visibleGroups,
   visibleQueuedEvents,
 } = timeline
+const historyReference = ref('')
+const historyStatus = ref<'idle' | 'loading' | 'empty' | 'ready' | 'error'>('idle')
+const historyMessage = ref('')
+let historyRequest: AbortController | undefined
+
+function clearHistory(): void {
+  historyRequest?.abort()
+  historyRequest = undefined
+  if (historyStatus.value !== 'idle') timeline.setFilters({ correlationId: '' })
+  historyStatus.value = 'idle'
+  historyMessage.value = ''
+  timeline.setHistoryEvents([])
+  selectedEventId.value = null
+  timeline.setDetailOpen(false)
+}
+
+async function loadHistory(): Promise<void> {
+  clearHistory()
+  const reference = historyReference.value.trim().toLowerCase()
+  if (!correlationUuid.test(reference)) {
+    historyStatus.value = 'error'
+    historyMessage.value = 'Ingresa una referencia de seguimiento válida (UUID).'
+    return
+  }
+
+  const request = new AbortController()
+  historyRequest = request
+  historyStatus.value = 'loading'
+  try {
+    const events = await fetchActivityHistory(reference, request.signal)
+    if (request.signal.aborted) return
+    timeline.setHistoryEvents(events)
+    timeline.clearFilters()
+    timeline.setFilters({ correlationId: reference })
+    historyStatus.value = events.length ? 'ready' : 'empty'
+  } catch {
+    if (request.signal.aborted) return
+    historyStatus.value = 'error'
+    historyMessage.value = 'El historial no está disponible. Intenta de nuevo.'
+  }
+}
+
 const selectedEventId = ref<string | null>(null)
 const listShell = ref<HTMLElement | null>(null)
 const lastFocusedEventId = ref<string | null>(null)
@@ -53,6 +96,7 @@ function updateFilters(nextFilters: Partial<ActivityFilters>): void {
 }
 
 function clearFilters(): void {
+  clearHistory()
   timeline.clearFilters()
 }
 
@@ -102,6 +146,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  historyRequest?.abort()
   window.removeEventListener('scroll', updateScrollPosition)
 })
 </script>
@@ -121,10 +166,16 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="timeline-view__notice" role="note">
-      <CircleDashed :size="17" aria-hidden="true" />
-      <span>Se muestran los eventos recibidos del Gateway. El historial completo no está disponible.</span>
-    </div>
+    <form class="timeline-view__history" @submit.prevent="loadHistory">
+      <label for="activity-history-reference">Referencia de seguimiento</label>
+      <div>
+        <input id="activity-history-reference" v-model="historyReference" maxlength="64" required />
+        <button type="submit" :disabled="historyStatus === 'loading'">Consultar historial</button>
+      </div>
+      <p v-if="historyStatus === 'loading'" role="status">Consultando historial…</p>
+      <p v-else-if="historyStatus === 'empty'" role="status">No se encontraron eventos para esta referencia.</p>
+      <p v-else-if="historyStatus === 'error'" role="alert">{{ historyMessage }}</p>
+    </form>
 
     <div v-if="hasStaleData" class="timeline-view__stale" role="status">
       <WifiOff :size="18" aria-hidden="true" />
@@ -195,6 +246,23 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.timeline-view__history {
+  display: grid;
+  gap: var(--space-2);
+}
+.timeline-view__history div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.timeline-view__history input {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.timeline-view__history p {
+  margin: 0;
+}
+
 .timeline-view {
   display: grid;
   gap: var(--space-4);
@@ -242,7 +310,6 @@ onBeforeUnmount(() => {
   color: var(--color-status-warning-text);
 }
 
-.timeline-view__notice,
 .timeline-view__stale,
 .timeline-view__error {
   align-items: flex-start;
@@ -250,11 +317,6 @@ onBeforeUnmount(() => {
   display: flex;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-}
-
-.timeline-view__notice {
-  background: var(--color-status-info-soft);
-  color: var(--color-status-info-text);
 }
 
 .timeline-view__stale {
@@ -267,7 +329,6 @@ onBeforeUnmount(() => {
   color: var(--color-status-danger-text);
 }
 
-.timeline-view__notice svg,
 .timeline-view__stale svg,
 .timeline-view__error svg {
   flex: 0 0 auto;
@@ -366,7 +427,6 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
 
-  .timeline-view__notice,
   .timeline-view__stale,
   .timeline-view__error {
     flex-wrap: wrap;
