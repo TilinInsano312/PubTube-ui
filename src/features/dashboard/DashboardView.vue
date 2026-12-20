@@ -2,6 +2,8 @@
 import { computed, onActivated, reactive, ref } from 'vue'
 import type { DashboardErrorCode } from '../../api/dashboard.types'
 import { Button } from '../../shared/ui'
+import { exportReport } from '../../api/reports.api'
+import ReportsPanel from './ReportsPanel.vue'
 import DashboardFilters from './components/DashboardFilters.vue'
 import KpiSummary from './components/KpiSummary.vue'
 import PublicationTable from './components/PublicationTable.vue'
@@ -13,6 +15,9 @@ const defaultFilters: DashboardDateFilters = {
   to: '',
 }
 
+const exporting = ref(false)
+const exportError = ref('')
+const showReports = ref(false)
 const filters = reactive<DashboardDateFilters>({ ...defaultFilters })
 const dashboard = useDashboardCounts()
 const counts = dashboard.counts
@@ -107,6 +112,16 @@ async function loadDashboard(): Promise<void> {
   }
 }
 
+async function downloadPdf(): Promise<void> {
+  exporting.value = true
+  exportError.value = ''
+  try {
+    await exportReport({ from: appliedDates.value.from || undefined, to: appliedDates.value.to || undefined,
+      state: activeStatus.value === 'all' ? undefined : activeStatus.value })
+  } catch (error) { exportError.value = error instanceof Error ? error.message : 'No se pudo generar el PDF.' }
+  finally { exporting.value = false }
+}
+
 function applyFilters(): void {
   if (dateRangeError.value) return
   appliedDates.value = { ...filters }
@@ -153,6 +168,13 @@ defineExpose({ isBusy, loadDashboard })
       @apply="applyFilters"
     />
 
+    <div class="dashboard-report-actions">
+      <Button :disabled="isBusy || isError || exporting" @click="downloadPdf">{{ exporting ? 'Generando…' : 'Exportar PDF' }}</Button>
+      <Button variant="secondary" @click="showReports = !showReports">{{ showReports ? 'Ocultar informes' : 'Gestionar informes' }}</Button>
+    </div>
+    <p v-if="exportError" role="alert">{{ exportError }}</p>
+    <ReportsPanel v-if="showReports" />
+
     <KpiSummary v-if="!isError" :counts="counts" :loading="isBusy" />
 
     <section v-if="isError" class="dashboard-error" role="alert" aria-labelledby="dashboard-error-title">
@@ -190,6 +212,7 @@ defineExpose({ isBusy, loadDashboard })
 </template>
 
 <style scoped>
+.dashboard-report-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .dashboard-pagination {
   display: flex;
   align-items: center;
