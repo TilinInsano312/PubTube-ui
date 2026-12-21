@@ -17,7 +17,8 @@ import { uploadVideo } from './api/content.api'
 type ModuleView = 'publications' | 'studio' | 'module4' | 'activity'
 type Screen = 'library' | 'editor' | 'upload'
 const screen = ref<Screen>('library')
-const moduleView = ref<ModuleView>('studio')
+const moduleView = ref<ModuleView>('module4')
+const libraryVisited = ref(false)
 const contentId = ref<string | null>(null)
 const publishId = ref<string | null>(null)
 const historyQuery = ref<{ reference: string }>()
@@ -66,6 +67,7 @@ const section = computed(() => sections[moduleView.value])
 function navigate(id: string): void {
   if (id === 'dashboard') moduleView.value = 'module4'
   if (id === 'content') {
+    libraryVisited.value = true
     if (moduleView.value === 'studio') showLibrary()
     else moduleView.value = 'studio'
   }
@@ -113,7 +115,7 @@ function startUpload(): void {
       <SessionMenu />
     </template>
 
-    <section v-show="moduleView === 'studio'" class="studio-content" :aria-label="pageLabel">
+    <section v-if="libraryVisited" v-show="moduleView === 'studio'" class="studio-content" :aria-label="pageLabel">
       <KeepAlive>
         <LibraryScreen
           v-if="screen === 'library'"
