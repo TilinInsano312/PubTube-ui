@@ -9,7 +9,7 @@ describe('navegación de PubTube Studio', () => {
     vi.unstubAllGlobals()
   })
 
-  it('carga el panel bajo demanda y conecta su menú y actualiza al regresar', async () => {
+  it('inicia en el dashboard y conecta su menú y actualiza al regresar', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const request = vi.spyOn(dashboardApi, 'getDashboardCounts').mockRejectedValue(new Error('Sin conexión'))
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Sin conexión')))
@@ -20,13 +20,14 @@ describe('navegación de PubTube Studio', () => {
     })
     const panel = wrapper.get('[aria-label="Dashboard"]')
     const rail = wrapper.get('.navigation-rail').element
-    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Biblioteca')
-    expect(request).not.toHaveBeenCalled()
+    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Dashboard')
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('library-screen-stub').exists()).toBe(false)
     expect(wrapper.get('[data-test="activity"]').isVisible()).toBe(false)
     await wrapper.get('[aria-label="Publicaciones"]').trigger('click')
     expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Publicaciones')
     await panel.trigger('click')
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledTimes(2)
     expect(wrapper.get('.navigation-rail').element).toBe(rail)
     expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Dashboard')
     expect(wrapper.get('.app-shell [aria-label="Ajustes"]').attributes('disabled')).toBeDefined()
@@ -37,7 +38,7 @@ describe('navegación de PubTube Studio', () => {
     await wrapper.get('[aria-label="Biblioteca"]').trigger('click')
     expect(panel.isVisible()).toBe(true)
     await panel.trigger('click')
-    expect(request).toHaveBeenCalledTimes(2)
+    expect(request).toHaveBeenCalledTimes(3)
     await wrapper.get('.app-shell [aria-label="Biblioteca"]').trigger('click')
     expect(wrapper.get('.studio-content').attributes('aria-label')).toBe('Biblioteca')
     expect(panel.isVisible()).toBe(true)
@@ -50,6 +51,8 @@ describe('navegación de PubTube Studio', () => {
     const wrapper = mount(StudioWorkspace, {
       global: { stubs: { LibraryScreen: true, UploadScreen: true } },
     })
+    await wrapper.get('[aria-label="Abrir navegación"]').trigger('click')
+    await wrapper.get('[aria-label="Biblioteca"]').trigger('click')
     await wrapper.get('.action-label').trigger('click')
     const upload = wrapper.get('upload-screen-stub').element
     for (const label of ['Actividad', 'Biblioteca']) {

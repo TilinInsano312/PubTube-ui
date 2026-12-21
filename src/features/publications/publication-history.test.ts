@@ -73,6 +73,16 @@ it.each([
   wrapper.unmount()
 })
 
+it('consulta el historial si la primera página viene vacía con totales positivos', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.startsWith('/api/dashboard')
+    ? { status: 'ok', data: { scheduled: 1, published: 0, failed: 0, items: [], limit: 50, offset: 0 } }
+    : page)))
+  const wrapper = dashboard()
+  await flushPromises()
+  expect(wrapper.get('tbody').text()).toContain(row.contentId)
+  wrapper.unmount()
+})
+
 it('muestra dos programadas y dos publicadas, excluye otros estados y aplica la pestaña', async () => {
   const states = ['pending', 'published', 'pending', 'published', 'publishing', 'cancelled']
   const items = states.map((state, i) => ({ ...row, state, publishId: 'pub-' + i }))

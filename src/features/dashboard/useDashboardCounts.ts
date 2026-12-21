@@ -63,7 +63,8 @@ export function useDashboardCounts() {
     try {
       const nextCounts = await getDashboardCounts(query, signal)
       if (signal.aborted) return
-      if (nextCounts.items === undefined) {
+      const missingRows = nextCounts.items?.length === 0 && !query.offset && !hasNoCounts(nextCounts)
+      if (nextCounts.items === undefined || missingRows) {
         const offset = query.offset ?? 0
         const limit = query.limit ?? 50
         try {
@@ -74,7 +75,7 @@ export function useDashboardCounts() {
         } catch {
           if (signal.aborted) return
           // Un fallo del historial no invalida los totales ya confirmados por M4.
-          counts.value = nextCounts
+          counts.value = { ...nextCounts, items: undefined }
         }
       } else {
         counts.value = nextCounts

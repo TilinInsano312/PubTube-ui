@@ -125,6 +125,10 @@ fecha programada descendente y aplica los límites inclusivos UTC a `scheduleAt`
 Los filtros de fecha de M3 se refieren a `updatedAt`, por lo que no se envían.
 Si el historial falla, los totales de M4 se conservan.
 
+Studio abre el dashboard al entrar o recargar con sesión activa. Biblioteca se
+monta al visitarla por primera vez y conserva el editor o la carga al cambiar
+de sección.
+
 Studio conecta el flujo SSE al entrar, antes de abrir Actividad. Guarda en
 `sessionStorage` hasta 50 referencias UUID por cuenta y pestaña, sin payloads
 ni credenciales. Al abrir Actividad combina esas referencias con las de las
