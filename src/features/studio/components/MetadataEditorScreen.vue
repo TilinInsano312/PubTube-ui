@@ -67,33 +67,29 @@ const loadedContentId = ref<string | null>(null)
 const fileInputId = 'content-id'
 let activeController: AbortController | null = null
 
+const matchesLoaded = computed(() => Boolean(loadedContentId.value) && contentId.value.trim() === loadedContentId.value)
+const busy = computed(() => loading.value || saving.value || uploadingThumbnail.value)
 const latestVersion = computed(() => history.value[0]?.version ?? null)
 const isPublished = computed(() => videoStatus.value === 'publicado')
 const isHistoricalVersion = computed(
   () => currentVersion.value !== null && latestVersion.value !== null && currentVersion.value !== latestVersion.value,
 )
+const editable = computed(() => matchesLoaded.value && !busy.value && !isHistoricalVersion.value)
 const titleValid = computed(() => title.value.trim().length > 0 && title.value.length <= 100)
 const descriptionValid = computed(() => description.value.length <= 5000)
 const scheduleBlockedReason = computed(() => {
   if (loading.value) return 'Cargando el contenido…'
-  if (!loadedContentId.value) return 'Carga un contenido real por su ID para programarlo.'
+  if (!matchesLoaded.value) return 'Carga el contenido antes de programarlo.'
+  if (saving.value) return 'Guardando los cambios…'
+  if (isHistoricalVersion.value) return 'Vuelve a la versión actual para programar.'
   if (latestVersion.value === null) return 'Guarda los metadatos antes de programar: YouTube los necesita para publicar.'
   return null
 })
-const canSave = computed(
-  () =>
-    Boolean(contentId.value.trim()) &&
-    titleValid.value &&
-    descriptionValid.value &&
-    !saving.value &&
-    !loading.value &&
-    !isHistoricalVersion.value,
-)
+const canSave = computed(() => editable.value && titleValid.value && descriptionValid.value)
 const canUploadThumbnail = computed(
   () =>
-    UUID_PATTERN.test(contentId.value.trim()) &&
-    !loading.value &&
-    !uploadingThumbnail.value &&
+    matchesLoaded.value &&
+    !busy.value &&
     !isPublished.value,
 )
 
@@ -115,6 +111,8 @@ function resetThumbnailState(): void {
 }
 
 function fill(metadata: ContentMetadata | null): void {
+  tagDraft.value = ''
+  tagError.value = ''
   title.value = metadata?.title ?? ''
   description.value = metadata?.description ?? ''
   tags.value = [...(metadata?.tags ?? [])]
@@ -130,6 +128,7 @@ function toggleExpandedVersion(version: number): void {
 }
 
 async function loadContent(id = contentId.value): Promise<void> {
+  if (uploadingThumbnail.value || (saving.value && id !== loadedContentId.value)) return
   const normalizedId = id.trim()
   if (!normalizedId) {
     errorMessage.value = 'Introduce el ID real del contenido para consultar sus metadatos.'
@@ -144,7 +143,7 @@ async function loadContent(id = contentId.value): Promise<void> {
   const controller = new AbortController()
   activeController = controller
 
-  if (contentId.value !== normalizedId) {
+  if (loadedContentId.value !== normalizedId) {
     resetThumbnailState()
   }
 
@@ -158,6 +157,10 @@ async function loadContent(id = contentId.value): Promise<void> {
 
   try {
     const result = await getContentHistory(normalizedId, controller.signal)
+    if (controller.signal.aborted) return
+    if (result.contentId?.toLowerCase() !== normalizedId.toLowerCase()) {
+      throw new Error('El contenido recibido no coincide con el solicitado.')
+    }
     videoStatus.value = result.status
     history.value = result.history
     loadedContentId.value = normalizedId
@@ -166,7 +169,7 @@ async function loadContent(id = contentId.value): Promise<void> {
       successMessage.value = 'El video existe, pero todavía no tiene metadatos. Completa el formulario para crear la primera versión.'
     }
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') return
+    if (controller.signal.aborted) return
     videoStatus.value = null
     history.value = []
     fill(null)
@@ -183,10 +186,11 @@ async function loadContent(id = contentId.value): Promise<void> {
 }
 
 async function openVersion(version: number): Promise<void> {
+  if (busy.value || !matchesLoaded.value) return
   loading.value = true
   errorMessage.value = ''
   try {
-    const result = await getMetadataVersion(contentId.value, version)
+    const result = await getMetadataVersion(contentId.value.trim(), version)
     fill(result.metadata)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'No se pudo cargar esa versión.'
@@ -196,19 +200,20 @@ async function openVersion(version: number): Promise<void> {
 }
 
 async function saveMetadata(): Promise<void> {
-  if (!canSave.value) return
+  const id = loadedContentId.value
+  if (!canSave.value || !id) return
   saving.value = true
   errorMessage.value = ''
   successMessage.value = ''
   try {
-    await updateMetadata(contentId.value, {
+    await updateMetadata(id, {
       title: title.value.trim(),
       description: description.value,
       tags: [...tags.value],
       visibility: visibility.value,
     })
-    await loadContent(contentId.value)
-    successMessage.value = 'Metadatos guardados como una nueva versión.'
+    await loadContent(id)
+    if (loadedContentId.value === id) successMessage.value = 'Metadatos guardados como una nueva versión.'
   } catch (error) {
     errorMessage.value =
       error instanceof ApiError && error.status === 401
@@ -381,13 +386,16 @@ onBeforeUnmount(() => {
         v-model="contentId"
         autocomplete="off"
         placeholder="Pega aquí el contentId UUID"
-        :disabled="loading"
+        :disabled="busy"
       />
-      <button class="button button-secondary" type="submit" :disabled="loading || !contentId.trim()">
+      <button class="button button-secondary" type="submit" :disabled="busy || !contentId.trim()">
         {{ loading ? 'Cargando…' : 'Cargar contenido' }}
       </button>
     </form>
 
+    <p v-if="loadedContentId && !matchesLoaded" role="status">
+      Carga el nuevo ID para editarlo. Los datos visibles pertenecen al video anterior.
+    </p>
     <div v-if="errorMessage" class="notice notice-error" role="alert">
       <AlertCircle :size="18" />
       <span class="notice-copy">{{ errorMessage }}</span>
@@ -402,7 +410,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="editor-grid">
-      <main class="editor-main">
+      <div class="editor-main">
         <form class="form-card" @submit.prevent="saveMetadata">
           <section class="form-section">
             <div class="field-heading">
@@ -414,7 +422,7 @@ onBeforeUnmount(() => {
               v-model="title"
               maxlength="100"
               required
-              :disabled="loading || isHistoricalVersion"
+              :disabled="!editable"
               placeholder="Escribe un título"
             />
             <p v-if="!titleValid && title" class="field-error">
@@ -432,7 +440,7 @@ onBeforeUnmount(() => {
               v-model="description"
               maxlength="5000"
               rows="5"
-              :disabled="loading || isHistoricalVersion"
+              :disabled="!editable"
               placeholder="Describe el contenido del video"
             />
             <p v-if="!descriptionValid" class="field-error">
@@ -448,7 +456,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   :aria-label="`Quitar etiqueta ${tag}`"
-                  :disabled="loading || isHistoricalVersion"
+                  :disabled="!editable"
                   @click="removeTag(tag)"
                 >
                   <X :size="13" />
@@ -458,14 +466,14 @@ onBeforeUnmount(() => {
                 id="tag-entry"
                 v-model="tagDraft"
                 maxlength="50"
-                :disabled="loading || isHistoricalVersion || tags.length >= 15"
+                :disabled="!editable || tags.length >= 15"
                 placeholder="Añadir etiqueta"
                 @keydown="handleTagKeydown"
               />
               <button
                 class="add-tag"
                 type="button"
-                :disabled="loading || isHistoricalVersion"
+                :disabled="!editable"
                 @click="addTag"
               >
                 <Plus :size="14" /> Añadir
@@ -475,7 +483,7 @@ onBeforeUnmount(() => {
             <p v-if="tagError" class="field-error">{{ tagError }}</p>
           </section>
 
-          <fieldset class="form-section visibility-fieldset" :disabled="loading || isHistoricalVersion">
+          <fieldset class="form-section visibility-fieldset" :disabled="!editable">
             <legend>Visibilidad</legend>
             <div class="visibility-options">
               <label
@@ -585,7 +593,7 @@ onBeforeUnmount(() => {
                     <button
                       class="text-button"
                       type="button"
-                      :disabled="loading || currentVersion === entry.version"
+                      :disabled="busy || !matchesLoaded || currentVersion === entry.version"
                       @click="openVersion(entry.version)"
                     >
                       Cargar en editor
@@ -626,7 +634,7 @@ onBeforeUnmount(() => {
             </li>
           </ol>
         </section>
-      </main>
+      </div>
 
       <aside class="editor-aside">
         <section class="thumbnail-card" aria-labelledby="thumbnail-heading">
@@ -702,7 +710,7 @@ onBeforeUnmount(() => {
         </section>
 
         <ScheduleCard
-          :content-id="loadedContentId"
+          :content-id="matchesLoaded ? loadedContentId : null"
           :blocked-reason="scheduleBlockedReason"
           @track="emit('trackPublication', $event)"
         />

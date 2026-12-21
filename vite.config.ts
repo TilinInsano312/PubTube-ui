@@ -2,7 +2,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
 
 /**
- * Proxy opcional para desarrollo local sin gateway.
+ * Proxy local. DEV_PROXY_GATEWAY reenvía toda la API y tiene prioridad.
  *
  * Con `DEV_PROXY_MODULE1` o `DEV_PROXY_MODULE3` definidas (en `.env.local`),
  * `npm run dev` reenvía las rutas de cada módulo a su backend y la UI queda
@@ -12,6 +12,9 @@ import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
  * Sin esas variables no se agrega ningún proxy. Ver docs/module3/frontend.md.
  */
 function moduleProxies(env: Record<string, string>): Record<string, ProxyOptions> {
+  const gateway = env.DEV_PROXY_GATEWAY?.trim()
+  if (gateway) return { '/api/': { target: gateway, changeOrigin: true } }
+
   const proxies: Record<string, ProxyOptions> = {}
   const module1 = env.DEV_PROXY_MODULE1?.trim()
   const module3 = env.DEV_PROXY_MODULE3?.trim()

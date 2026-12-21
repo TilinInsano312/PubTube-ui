@@ -72,10 +72,10 @@ export function isValidTimezone(timezone: string): boolean {
 export function formatInZone(iso: string, timezone: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  const options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }
+  const options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
   try {
-    return `${new Intl.DateTimeFormat('es-CL', { ...options, timeZone: timezone }).format(date)} (${timezone})`
+    return `${new Intl.DateTimeFormat('es-ES', { ...options, timeZone: timezone }).format(date)} (${timezone})`
   } catch {
-    return new Intl.DateTimeFormat('es-CL', options).format(date)
+    return `${iso} (zona desconocida: ${timezone})`
   }
 }

@@ -19,7 +19,7 @@ const emit = defineEmits<{
       <div class="activity-group__heading">
         <span class="activity-group__eyebrow">Referencia de seguimiento</span>
         <code>{{ props.group.correlationId }}</code>
-        <span class="activity-group__count">{{ props.group.events.length }} actividades</span>
+        <span class="activity-group__count">{{ props.group.events.length }} {{ props.group.events.length === 1 ? 'actividad' : 'actividades' }}</span>
       </div>
       <button
         class="activity-group__filter"

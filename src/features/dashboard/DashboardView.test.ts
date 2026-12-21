@@ -42,6 +42,9 @@ it('consulta filas, pagina y reinicia el offset al cambiar el estado o las fecha
   await flushPromises()
   expect(wrapper.get('tbody').text()).toContain('content-51')
   expect(wrapper.text()).toContain('51–51 de 51')
+  await wrapper.get('tbody button').trigger('click')
+  expect(wrapper.getComponent(DashboardView).emitted('track')).toEqual([['51']])
+  expect(wrapper.get('time').text()).toContain('17/12/2026')
   await wrapper.findAll('[role=tab]').find(tab => tab.text().startsWith('Programadas'))!.trigger('click')
   await flushPromises()
   expect(fetch.mock.calls.at(-1)?.[0]).toContain('state=scheduled&limit=50&offset=0')
@@ -61,6 +64,10 @@ it.each([
   const wrapper = mountDashboard(vi.fn().mockResolvedValue(reply(payload, status)))
   await flushPromises()
   expect(wrapper.text()).toContain(message)
+  if (message === 'Detalle de publicaciones no disponible') {
+    await wrapper.get('.publication-table__empty button').trigger('click')
+    expect(wrapper.getComponent(DashboardView).emitted('track')).toEqual([[null]])
+  }
   expect(wrapper.find('.kpi-summary').exists()).toBe(showsCounts)
   wrapper.unmount()
 })

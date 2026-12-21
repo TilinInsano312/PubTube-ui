@@ -1,6 +1,6 @@
 import { onScopeDispose, ref } from 'vue'
 import { ApiError } from '../../shared/api/http'
-import { getPublicationStatus, publicationErrorMessage } from './publications.api'
+import { getPublicationStatus, publicationErrorMessage, retryPublication } from './publications.api'
 import { isFinalState, isRetrying, type PublicationStatus } from './publications.types'
 
 /**
@@ -43,6 +43,7 @@ export function usePublicationStatus(options: PollingOptions = {}) {
   const lastUpdated = ref<Date | null>(null)
   const polling = ref(false)
 
+  let revision = 0
   let currentId: string | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -62,31 +63,37 @@ export function usePublicationStatus(options: PollingOptions = {}) {
     }, delay)
   }
 
-  async function fetchOnce(): Promise<void> {
+  async function fetchOnce(request = getPublicationStatus): Promise<void> {
     const id = currentId
     if (id === null) return
+    const current = ++revision
     loading.value = true
     try {
-      const result = await getPublicationStatus(id)
-      if (id !== currentId) return
+      const result = await request(id)
+      if (current !== revision) return
       status.value = result
       errorMessage.value = ''
       lastUpdated.value = new Date()
-      scheduleNext(nextPollDelay(result, Date.now(), settings))
+      // M3 ejecuta /now de inmediato aunque conserve intentos anteriores.
+      const immediate = request === retryPublication && result.state === 'pending'
+      scheduleNext(immediate ? settings.fastMs : nextPollDelay(result, Date.now(), settings))
     } catch (error) {
-      if (id !== currentId) return
+      if (current !== revision) return
       errorMessage.value = publicationErrorMessage(error)
       // 401 y 404 no se arreglan solos: se deja de consultar.
       const permanent = error instanceof ApiError && (error.status === 401 || error.status === 404)
       if (permanent) status.value = null
-      scheduleNext(permanent ? null : settings.slowMs)
+      // Un fallo de escritura nunca debe repetir el POST automáticamente.
+      scheduleNext(permanent || request === retryPublication ? null : settings.slowMs)
     } finally {
-      if (id === currentId) loading.value = false
+      if (current === revision) loading.value = false
     }
   }
 
   async function track(publishId: string): Promise<void> {
     stop()
+    revision++
+    loading.value = false
     currentId = publishId.trim() || null
     status.value = null
     errorMessage.value = ''
@@ -94,13 +101,22 @@ export function usePublicationStatus(options: PollingOptions = {}) {
     await fetchOnce()
   }
 
+  async function retry(): Promise<void> {
+    if (loading.value || status.value?.state !== 'failed') return
+    stop()
+    await fetchOnce(retryPublication)
+  }
+
   async function refresh(): Promise<void> {
+    if (loading.value) return
     stop()
     await fetchOnce()
   }
 
   function clear(): void {
     stop()
+    revision++
+    loading.value = false
     currentId = null
     status.value = null
     errorMessage.value = ''
@@ -109,5 +125,5 @@ export function usePublicationStatus(options: PollingOptions = {}) {
 
   onScopeDispose(clear)
 
-  return { status, loading, errorMessage, lastUpdated, polling, track, refresh, clear }
+  return { status, loading, errorMessage, lastUpdated, polling, track, refresh, retry, clear }
 }

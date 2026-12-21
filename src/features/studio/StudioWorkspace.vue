@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import NotificationBell from '../notifications/NotificationBell.vue'
 import { notificationsKey, useNotifications } from '../notifications/useNotifications'
-import { computed, onMounted, provide, ref } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { Plus, RefreshCw } from '@lucide/vue'
 import { Button, IconButton } from '../../shared/ui'
 import AppShell from '../../layouts/AppShell.vue'
@@ -14,16 +14,23 @@ import MetadataEditorScreen from './components/MetadataEditorScreen.vue'
 import UploadScreen from './components/UploadScreen.vue'
 import { uploadVideo } from './api/content.api'
 
-type ModuleView = 'studio' | 'module4' | 'activity'
-type Screen = 'library' | 'editor' | 'upload' | 'publications'
+type ModuleView = 'publications' | 'studio' | 'module4' | 'activity'
+type Screen = 'library' | 'editor' | 'upload'
 const screen = ref<Screen>('library')
 const moduleView = ref<ModuleView>('studio')
 const contentId = ref<string | null>(null)
 const publishId = ref<string | null>(null)
 const activityVisited = ref(false)
-const libraryKey = ref(0)
+const historyQuery = ref<{ reference: string }>()
+const publicationsVisited = ref(false)
 
-const pageLabel = computed(() => ({ library: 'Biblioteca', editor: 'Editar metadatos', upload: 'Subir video', publications: 'Publicaciones' })[screen.value])
+watch([moduleView, screen], () => {
+  if (moduleView.value !== 'publications') publishId.value = null
+  document.documentElement.scrollTop = 0
+  document.querySelector<HTMLElement>('.app-shell__content')?.focus({ preventScroll: true })
+}, { flush: 'post' })
+
+const pageLabel = computed(() => ({ library: 'Biblioteca', editor: 'Editar metadatos', upload: 'Subir video' })[screen.value])
 
 const { restoreSession } = useSession()
 provide(notificationsKey, useNotifications())
@@ -31,25 +38,28 @@ onMounted(() => { void restoreSession() })
 
 function showPublications(id: string | null = null): void {
   publishId.value = id
-  screen.value = 'publications'
+  publicationsVisited.value = true
+  moduleView.value = 'publications'
 }
 
-function showActivity(): void {
+function showActivity(reference?: string): void {
+  if (reference) historyQuery.value = { reference }
   activityVisited.value = true
   moduleView.value = 'activity'
 }
 
 const dashboard = ref<InstanceType<typeof DashboardView> | null>(null)
 const sections = {
+  publications: { id: 'publications', title: 'PubTube Studio', description: '' },
   studio: {
     id: 'content',
     title: 'PubTube Studio',
-    description: 'Consola editorial de automatización y orquestación de video',
+    description: '',
   },
   module4: {
     id: 'dashboard',
     title: 'Dashboard editorial',
-    description: 'Visualiza los conteos de publicaciones y el estado disponible de tu operación editorial.',
+    description: 'Filtra por fecha y estado para consultar tus publicaciones.',
   },
   activity: { id: 'activity', title: 'Actividad', description: '' },
 }
@@ -61,6 +71,7 @@ function navigate(id: string): void {
     if (moduleView.value === 'studio') showLibrary()
     else moduleView.value = 'studio'
   }
+  if (id === 'publications') showPublications()
   if (id === 'activity') showActivity()
 }
 
@@ -97,13 +108,6 @@ function startUpload(): void {
         :loading="dashboard?.isBusy"
         @click="dashboard?.loadDashboard()"
       />
-      <IconButton
-        v-if="moduleView === 'studio'"
-        :icon="RefreshCw"
-        label="Actualizar biblioteca"
-        :disabled="screen !== 'library'"
-        @click="libraryKey++"
-      />
       <NotificationBell />
       <Button v-if="moduleView === 'studio'" @click="startUpload">
         <span class="action-label"><Plus :size="17" /> Nuevo video</span>
@@ -112,31 +116,34 @@ function startUpload(): void {
     </template>
 
     <section v-show="moduleView === 'studio'" class="studio-content" :aria-label="pageLabel">
-      <LibraryScreen
-        v-if="screen === 'library'"
-        :key="libraryKey"
-        @open-content="openContent"
-        @edit-by-id="openContent(null)"
-        @upload="startUpload"
-      />
+      <KeepAlive>
+        <LibraryScreen
+          v-if="screen === 'library'"
+          @open-content="openContent"
+          @edit-by-id="openContent(null)"
+          @upload="startUpload"
+        />
+      </KeepAlive>
       <MetadataEditorScreen
-        v-else-if="screen === 'editor'"
+        v-if="screen === 'editor'"
         :initial-content-id="contentId"
         @back="showLibrary"
         @upload="startUpload"
         @track-publication="showPublications"
       />
-      <PublicationsScreen
-        v-else-if="screen === 'publications'"
-        :initial-publish-id="publishId"
-      />
-      <UploadScreen v-else :upload-file="uploadVideo" @back="showLibrary" @open-content="openContent" />
+      <UploadScreen v-else-if="screen === 'upload'" :upload-file="uploadVideo" @back="showLibrary" @open-content="openContent" />
     </section>
+    <PublicationsScreen
+      v-if="publicationsVisited"
+      v-show="moduleView === 'publications'"
+      :initial-publish-id="publishId"
+      @history="showActivity"
+    />
     <KeepAlive>
-      <DashboardView v-if="moduleView === 'module4'" ref="dashboard" />
+      <DashboardView v-if="moduleView === 'module4'" ref="dashboard" @track="showPublications" />
     </KeepAlive>
     <div v-if="activityVisited" v-show="moduleView === 'activity'">
-      <slot name="activity" />
+      <slot name="activity" :query="historyQuery" />
     </div>
   </AppShell>
 </template>

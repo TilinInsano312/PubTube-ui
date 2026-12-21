@@ -88,6 +88,22 @@ describe('TimelineView', () => {
     source.close()
   })
 
+  it('abre el historial desde el seguimiento y permite volver a consultar la misma referencia', async () => {
+    const reference = '00112233-4455-4677-8899-aabbccddeeff'
+    const source = new MockActivitySource({ initialDelay: 0, followUpEvent: null })
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ correlationId: reference, events: [] })))
+    vi.stubGlobal('fetch', fetch)
+    vi.stubEnv('VITE_API_BASE_URL', '/')
+    const wrapper = mount(TimelineView, { props: { source, historyQuery: { reference } } })
+    await flushPromises()
+    expect(fetch.mock.calls[0]).toContain(`/api/events/${reference}`)
+    await wrapper.setProps({ historyQuery: { reference } })
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+    source.close()
+  })
+
   it('consulta el historial, ordena los eventos y elimina duplicados del SSE', async () => {
     const reference = '00112233-4455-4677-8899-aabbccddeeff'
     const later = { ...followUp(), correlationId: reference }

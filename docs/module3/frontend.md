@@ -13,12 +13,13 @@ del Módulo 3 (Publicación y Programación, Equipo C, repositorio
    sesión. Al abrir la app intenta recuperar la sesión con la cookie y, si
    sigue vigente, entra directo al Studio. En la barra superior se ven el
    nombre de la cuenta y el botón para cerrar sesión, que vuelve al login.
-2. **Programar publicación (editor de metadatos).** Reemplaza la tarjeta que
-   estaba deshabilitada. Pide fecha, hora y zona horaria IANA, con atajos de
+2. **Programar publicación (editor de metadatos).** Pide fecha, hora y zona horaria IANA, con atajos de
    *En 2 min* y *En 1 hora*. Solo se habilita con sesión y con un `contentId`
    que el Módulo 1 confirmó (no con los elementos de demostración) y que ya
    tenga metadatos guardados.
-3. **Publicaciones (nuevo ítem del menú lateral).**
+3. **Publicaciones.** Entra desde el menú lateral o desde una fila del dashboard.
+   En estado fallido puedes reintentar de inmediato. Usa **Ver actividad**
+   para consultar los eventos de la referencia en M4.
    - Estado del Módulo 3: modo del publicador (simulado o YouTube real),
      scheduler activo y publicaciones en cola.
    - Seguimiento de una publicación: estado, línea de tiempo
@@ -39,6 +40,7 @@ del Módulo 3 (Publicación y Programación, Equipo C, repositorio
 | Cerrar sesión | `POST /api/auth/logout` | Con la cookie y `X-CSRF-Protection: 1`. |
 | Programar | `POST /api/publish/schedule` | `{ contentId, scheduleAt, timezone }`. Responde 202 con `publishId`. |
 | Estado | `GET /api/publish/{publishId}/status` | Estado, intentos, `lastError`, `youtubeVideoId`, `correlationId`. |
+| Reintento inmediato | `POST /api/publish/{publishId}/now` | Solo para fallidas. Devuelve 202 y el estado actualizado. |
 | Salud del M3 | `GET /api/publish/health` | Ruta del gateway que reenvía a `GET /health` del módulo. |
 
 Decisiones de integración:
@@ -46,7 +48,7 @@ Decisiones de integración:
 - **Token en memoria.** El `access_token` nunca se guarda en `localStorage`
   ni en variables `VITE_*`. `shared/api/http.ts` lo agrega como
   `Authorization: Bearer` a toda petición cuando hay sesión, también a las
-  del Módulo 1, que hoy no enviaban ninguno.
+  del Módulo 1.
 - **Un solo refresh a la vez.** Dos refresh simultáneos con la misma cookie se
   toman como robo y cierran la sesión (ADR-0009). Las llamadas que reciben 401
   comparten la misma promesa de refresh y se repiten una vez.
@@ -62,18 +64,15 @@ Decisiones de integración:
   inminente (faltan menos de 2 minutos o está publicando), cada 30 s si falta
   más o hay un reintento en espera, y se detiene en `published`, `failed`, 404
   o 401.
-- **Recientes por navegador.** No existe un endpoint para listar las
-  publicaciones de una cuenta. La UI recuerda en `localStorage` los
+- **Recientes por navegador.** El Gateway no expone el listado de M3 para la cuenta. La UI recuerda en `localStorage` los
   `publishId` que programó, separados por cuenta. Es una comodidad local, no un
   listado del backend.
 
 ## Funciones no conectadas
 
-- **Listado de publicaciones de la cuenta:** requiere un endpoint nuevo en el
-  Módulo 3 (por ejemplo `GET /api/publish`), con acuerdo de contrato.
+- **Listado completo de la cuenta en M3:** su ruta de reconciliación es interna. Para consultar las filas disponibles usa el dashboard de M4.
 - **Cancelar una publicación:** la cancelación existe en el servicio del
   Módulo 3, pero no tiene ruta HTTP.
-- **Reintento manual de una fallida:** es US-C7 (Sprint 4).
 - **Conectar la cuenta de YouTube (OAuth):** las rutas `/oauth2/*` exigen rol
   `admin` y no pasan por el gateway; el callback responde JSON en el dominio
   del módulo. Queda para una iteración posterior.
@@ -118,7 +117,7 @@ Con la latencia por defecto la subida simulada dura menos que el intervalo de
 consulta (3 s) y la línea de tiempo salta de *Programada* a *Publicada* sin
 mostrar *Publicando*.
 
-## Verificación
+## Verificación histórica de la integración inicial
 
 | Criterio | Resultado | Evidencia |
 | --- | --- | --- |

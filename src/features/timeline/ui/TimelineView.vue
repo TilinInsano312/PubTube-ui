@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AlertCircle, CircleDashed, RefreshCw, Wifi, WifiOff } from '@lucide/vue'
+import { Button } from '../../../shared/ui'
 import { correlationUuid, fetchActivityHistory } from '../api/activity-history'
 import type { ActivitySource } from '../api/activity-source'
 import { createGatewayActivitySource } from '../api/gateway-activity-source'
@@ -11,6 +12,7 @@ import ActivityFiltersView from './ActivityFilters.vue'
 import ActivityGroup from './ActivityGroup.vue'
 
 const props = withDefaults(defineProps<{
+  historyQuery?: { reference: string }
   source?: ActivitySource
 }>(), {
   source: createGatewayActivitySource,
@@ -74,6 +76,12 @@ const listShell = ref<HTMLElement | null>(null)
 const lastFocusedEventId = ref<string | null>(null)
 const savedScrollTop = ref(0)
 
+watch(() => props.historyQuery, (query) => {
+  if (!query) return
+  historyReference.value = query.reference
+  void loadHistory()
+}, { immediate: true })
+
 const selectedEvent = computed<ProjectedActivity | null>(() => (
   selectedEventId.value ? timeline.findEvent(selectedEventId.value) : null
 ))
@@ -97,6 +105,7 @@ function updateFilters(nextFilters: Partial<ActivityFilters>): void {
 
 function clearFilters(): void {
   clearHistory()
+  historyReference.value = ''
   timeline.clearFilters()
 }
 
@@ -155,7 +164,6 @@ onBeforeUnmount(() => {
   <div class="timeline-view">
     <header class="timeline-view__header">
       <div>
-        <span class="timeline-view__eyebrow">Módulo 4 · Actividad</span>
         <h2>Historial de actividad</h2>
         <p>Consulta los eventos editoriales agrupados por referencia de seguimiento.</p>
       </div>
@@ -170,7 +178,7 @@ onBeforeUnmount(() => {
       <label for="activity-history-reference">Referencia de seguimiento</label>
       <div>
         <input id="activity-history-reference" v-model="historyReference" maxlength="64" required />
-        <button type="submit" :disabled="historyStatus === 'loading'">Consultar historial</button>
+        <Button type="submit" :loading="historyStatus === 'loading'">Consultar historial</Button>
       </div>
       <p v-if="historyStatus === 'loading'" role="status">Consultando historial…</p>
       <p v-else-if="historyStatus === 'empty'" role="status">No se encontraron eventos para esta referencia.</p>
@@ -256,6 +264,11 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 .timeline-view__history input {
+  min-height: var(--control-height-standard);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
   flex: 1 1 20rem;
   min-width: 0;
 }
@@ -275,12 +288,6 @@ onBeforeUnmount(() => {
   display: flex;
   gap: var(--space-4);
   justify-content: space-between;
-}
-
-.timeline-view__eyebrow {
-  color: var(--color-action-primary);
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-semibold);
 }
 
 .timeline-view h2 {

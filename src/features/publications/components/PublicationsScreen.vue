@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { AlertCircle, ExternalLink, History, LogIn, RefreshCw, Search, X } from '@lucide/vue'
+import { Button } from '../../../shared/ui'
+import { correlationUuid } from '../../timeline/api/activity-history'
 import StatusBadge from '../../../shared/ui/StatusBadge.vue'
 import { useSession } from '../../session/useSession'
 import { isRetrying, stateInfo, type ScheduleResponse } from '../publications.types'
@@ -11,6 +13,7 @@ import ModuleHealthBar from './ModuleHealthBar.vue'
 import PublicationTimeline from './PublicationTimeline.vue'
 import ScheduleCard from './ScheduleCard.vue'
 
+const emit = defineEmits<{ history: [reference: string] }>()
 const props = defineProps<{ initialPublishId?: string | null }>()
 
 const { session, openSessionDialog } = useSession()
@@ -19,7 +22,7 @@ const isAuthenticated = computed(() => session.status === 'authenticated')
 const recent = useRecentPublications(accountId)
 const recentItems = recent.list
 
-const { status, loading, errorMessage, lastUpdated, polling, track, refresh, clear } = usePublicationStatus()
+const { status, loading, errorMessage, lastUpdated, polling, track, refresh, retry, clear } = usePublicationStatus()
 const searchId = ref('')
 const selectedId = ref<string | null>(null)
 /** Modo del publicador según la salud del módulo. Con `mock` el id de YouTube es simulado. */
@@ -29,7 +32,7 @@ const info = computed(() => (status.value ? stateInfo(status.value.state) : null
 const selectedRecent = computed(() => recentItems.value.find((item) => item.publishId === selectedId.value) ?? null)
 const youtubeId = computed(() => status.value?.youtubeVideoId ?? null)
 const updatedLabel = computed(() =>
-  lastUpdated.value ? new Intl.DateTimeFormat('es-CL', { timeStyle: 'medium' }).format(lastUpdated.value) : '',
+  lastUpdated.value ? new Intl.DateTimeFormat('es-ES', { timeStyle: 'medium', hourCycle: 'h23' }).format(lastUpdated.value) : '',
 )
 
 function select(publishId: string): void {
@@ -67,7 +70,7 @@ watch(
     <header class="screen-title">
       <div>
         <h1>Publicaciones</h1>
-        <p>Programa contenidos y sigue en vivo cómo el Módulo 3 los publica en YouTube.</p>
+        <p>Programa videos, revisa los intentos y consulta su historial.</p>
       </div>
     </header>
 
@@ -85,7 +88,7 @@ watch(
         <form class="panel search-panel" @submit.prevent="search">
           <label for="publish-id-search">Buscar por ID de publicación</label>
           <div class="search-row">
-            <input id="publish-id-search" v-model="searchId" autocomplete="off" placeholder="publishId" />
+            <input id="publish-id-search" v-model="searchId" autocomplete="off" placeholder="Pega el ID de publicación" />
             <button class="icon-button" type="submit" aria-label="Buscar publicación" :disabled="!searchId.trim()"><Search :size="17" /></button>
           </div>
         </form>
@@ -106,7 +109,7 @@ watch(
         <ScheduleCard :content-id="null" editable-content-id @scheduled="onScheduled" @track="select" />
       </aside>
 
-      <main class="panel detail-panel" :class="{ 'has-selection': selectedId }" aria-live="polite">
+      <section class="panel detail-panel" :class="{ 'has-selection': selectedId }" aria-live="polite">
         <template v-if="!selectedId">
           <div class="detail-empty">
             <h2>Selecciona una publicación</h2>
@@ -117,7 +120,7 @@ watch(
         <template v-else>
           <header class="detail-header">
             <div>
-              <span class="eyebrow">Publicación</span>
+              <span class="detail-label">Publicación</span>
               <code class="publish-id">{{ selectedId }}</code>
             </div>
             <div class="detail-actions">
@@ -131,7 +134,9 @@ watch(
           <p v-else-if="loading && !status" class="muted" role="status">Consultando el estado…</p>
 
           <template v-if="status && info">
-            <p class="state-description">{{ info.description }}</p>
+            <p class="state-description">
+              {{ publisherMode === 'mock' && status.state === 'published' ? 'Simulación completada. El video no se envió a YouTube.' : info.description }}
+            </p>
             <PublicationTimeline :status="status" />
 
             <div v-if="isRetrying(status)" class="notice notice-warning" role="status">
@@ -144,13 +149,21 @@ watch(
               <div><dt>Programada para</dt><dd>{{ formatInZone(status.scheduleAt, status.timezone) }}</dd></div>
               <div><dt>Intentos</dt><dd>{{ status.attempts }}</dd></div>
               <div v-if="status.lastError && !isRetrying(status)"><dt>Último error</dt><dd class="error-text">{{ status.lastError }}</dd></div>
-              <div v-if="youtubeId"><dt>Video en YouTube</dt><dd>
+              <div v-if="youtubeId"><dt>ID del video</dt><dd>
                 <a v-if="publisherMode === 'youtube'" :href="`https://studio.youtube.com/video/${encodeURIComponent(youtubeId)}/edit`" target="_blank" rel="noopener noreferrer">{{ youtubeId }} <ExternalLink :size="13" /></a>
-                <template v-else><code>{{ youtubeId }}</code> <small class="muted">(id simulado del publicador mock)</small></template>
+                <template v-else><code>{{ youtubeId }}</code> <small class="muted">{{ publisherMode === 'mock' ? '(simulado)' : '' }}</small></template>
               </dd></div>
-              <div><dt>Correlation ID</dt><dd><code>{{ status.correlationId }}</code></dd></div>
+              <div><dt>Referencia de seguimiento</dt><dd><code>{{ status.correlationId }}</code></dd></div>
             </dl>
 
+            <div class="publication-actions">
+              <Button v-if="status.state === 'failed'" :disabled="loading" @click="retry">
+                Reintentar publicación ahora
+              </Button>
+              <Button v-if="correlationUuid.test(status.correlationId)" variant="secondary" @click="emit('history', status.correlationId)">
+                Ver actividad
+              </Button>
+            </div>
             <p class="poll-note">
               <template v-if="polling">Actualización automática activa · </template>
               <template v-else>Estado final, sin actualización automática · </template>
@@ -158,7 +171,7 @@ watch(
             </p>
           </template>
         </template>
-      </main>
+      </section>
     </div>
   </div>
 </template>
@@ -191,7 +204,7 @@ watch(
 .detail-empty { display: grid; gap: 6px; padding: 40px 8px; text-align: center; }
 .detail-empty h2 { justify-content: center; margin: 0; }
 .detail-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.eyebrow { display: block; color: var(--color-text-secondary); font-size: var(--font-size-caption); text-transform: uppercase; letter-spacing: .04em; }
+.detail-label { display: block; color: var(--color-text-secondary); font-size: var(--font-size-caption); }
 .publish-id { font-family: var(--font-family-mono); font-size: var(--font-size-small); word-break: break-all; }
 .detail-actions { display: flex; align-items: center; gap: 8px; }
 .state-description { margin: 0; color: var(--color-text-secondary); }
@@ -205,6 +218,7 @@ watch(
 .detail-data code { font-family: var(--font-family-mono); }
 .detail-data a { display: inline-flex; align-items: center; gap: 4px; }
 .error-text { color: var(--color-status-danger-text); }
+.publication-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .poll-note { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-caption); }
 @media (max-width: 900px) { .publications-grid { grid-template-columns: 1fr; } .detail-panel { min-height: 0; } .detail-panel.has-selection { order: -1; } .detail-empty { padding: 12px 4px; } }
 @media (max-width: 520px) { .detail-data { grid-template-columns: 1fr; } }

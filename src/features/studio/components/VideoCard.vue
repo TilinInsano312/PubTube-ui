@@ -6,6 +6,7 @@ import { formatDateTime, formatFileSize, videoStatusLabel } from '../utils/forma
 
 const props = defineProps<{
   item: CatalogVideoItem
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -35,7 +36,7 @@ const fileExtension = computed(() => {
 </script>
 
 <template>
-  <article class="video-card" :class="`card-status-${item.status}`">
+  <article class="video-card" :class="{ compact }">
     <button
       type="button"
       class="card-trigger"
@@ -93,12 +94,16 @@ const fileExtension = computed(() => {
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  transition: border-color 140ms ease, transform 140ms ease;
+  transition: border-color var(--motion-duration-fast);
+}
+
+.video-card:focus-within {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .video-card:hover {
   border-color: var(--color-action-primary);
-  transform: translateY(-1px);
 }
 
 .card-trigger {
@@ -209,6 +214,8 @@ const fileExtension = computed(() => {
 }
 
 .card-body {
+  min-width: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -217,6 +224,7 @@ const fileExtension = computed(() => {
 }
 
 .card-header {
+  min-width: 0;
   display: grid;
   gap: 4px;
 }
@@ -275,5 +283,24 @@ const fileExtension = computed(() => {
   color: var(--color-action-primary);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-medium);
+}
+@media (min-width: 641px) {
+  .compact .card-trigger, .compact .card-body {
+    flex-direction: row;
+    align-items: center;
+  }
+  .compact .thumb-frame { width: 9rem; flex: none; border: 0; }
+  .compact .thumb-placeholder { align-items: flex-start; padding-left: var(--space-3); }
+  .compact .status-badge { top: auto; bottom: var(--space-2); right: var(--space-2); }
+  .compact .card-header { flex: 1; }
+  .compact .card-dates { border: 0; padding: 0; min-width: 14rem; }
+  .compact .card-footer { padding: 0; margin: 0; }
+  .compact .card-footer span { display: none; }
+}
+@media (max-width: 640px) {
+  .compact .thumb-frame { aspect-ratio: auto; height: var(--space-12); }
+  .compact .thumb-placeholder { flex-direction: row; justify-content: flex-start; padding-left: var(--space-4); }
+  .compact .card-footer { display: none; }
+  .card-dates div { flex-wrap: wrap; }
 }
 </style>
