@@ -118,6 +118,12 @@ function updateCorrelationId(event: Event): void {
   padding: 0 var(--space-2);
 }
 
+@media (min-width: 761px) {
+  .activity-filters:not(:has(.activity-filters__field--correlation)) {
+    grid-template-columns: minmax(160px, .65fr) minmax(220px, 1fr) auto;
+  }
+}
+
 @media (max-width: 760px) {
   .activity-filters {
     align-items: stretch;

@@ -40,6 +40,7 @@ del Módulo 3 (Publicación y Programación, Equipo C, repositorio
 | Cerrar sesión | `POST /api/auth/logout` | Con la cookie y `X-CSRF-Protection: 1`. |
 | Programar | `POST /api/publish/schedule` | `{ contentId, scheduleAt, timezone }`. Responde 202 con `publishId`. |
 | Estado | `GET /api/publish/{publishId}/status` | Estado, intentos, `lastError`, `youtubeVideoId`, `correlationId`. |
+| Historial de publicaciones | `GET /api/publish` | Páginas por `ownerId`, `limit` y `cursor` para el dashboard y Actividad. |
 | Reintento inmediato | `POST /api/publish/{publishId}/now` | Solo para fallidas. Devuelve 202 y el estado actualizado. |
 | Salud del M3 | `GET /api/publish/health` | Ruta del gateway que reenvía a `GET /health` del módulo. |
 
@@ -64,13 +65,12 @@ Decisiones de integración:
   inminente (faltan menos de 2 minutos o está publicando), cada 30 s si falta
   más o hay un reintento en espera, y se detiene en `published`, `failed`, 404
   o 401.
-- **Recientes por navegador.** El Gateway no expone el listado de M3 para la cuenta. La UI recuerda en `localStorage` los
+- **Recientes por navegador.** La UI recuerda en `localStorage` los
   `publishId` que programó, separados por cuenta. Es una comodidad local, no un
   listado del backend.
 
 ## Funciones no conectadas
 
-- **Listado completo de la cuenta en M3:** su ruta de reconciliación es interna. Para consultar las filas disponibles usa el dashboard de M4.
 - **Cancelar una publicación:** la cancelación existe en el servicio del
   Módulo 3, pero no tiene ruta HTTP.
 - **Conectar la cuenta de YouTube (OAuth):** las rutas `/oauth2/*` exigen rol

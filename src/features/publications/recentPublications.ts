@@ -3,7 +3,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 /**
  * Publicaciones programadas desde este navegador.
  *
- * El Gateway no expone el listado de publicaciones de M3. Para no obligar a copiar
+ * Para no obligar a copiar
  * cada `publishId`, la UI recuerda los que programó, por cuenta. Es una
  * comodidad local: no reemplaza a un listado del backend y no se comparte
  * entre equipos ni navegadores.

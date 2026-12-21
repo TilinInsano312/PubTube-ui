@@ -20,7 +20,6 @@ const screen = ref<Screen>('library')
 const moduleView = ref<ModuleView>('studio')
 const contentId = ref<string | null>(null)
 const publishId = ref<string | null>(null)
-const activityVisited = ref(false)
 const historyQuery = ref<{ reference: string }>()
 const publicationsVisited = ref(false)
 
@@ -44,7 +43,6 @@ function showPublications(id: string | null = null): void {
 
 function showActivity(reference?: string): void {
   if (reference) historyQuery.value = { reference }
-  activityVisited.value = true
   moduleView.value = 'activity'
 }
 
@@ -142,8 +140,8 @@ function startUpload(): void {
     <KeepAlive>
       <DashboardView v-if="moduleView === 'module4'" ref="dashboard" @track="showPublications" />
     </KeepAlive>
-    <div v-if="activityVisited" v-show="moduleView === 'activity'">
-      <slot name="activity" :query="historyQuery" />
+    <div v-show="moduleView === 'activity'">
+      <slot name="activity" :query="historyQuery" :active="moduleView === 'activity'" />
     </div>
   </AppShell>
 </template>

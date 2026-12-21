@@ -2,9 +2,9 @@
 
 Studio usa el Gateway y el cliente de `src/features/studio/api/content.api.ts`.
 La biblioteca muestra el catálogo real de M1 en cuadrícula o lista, con
-paginación y filtro de estado. M1 filtra por estado, no por propietario.
-Si el catálogo debe ser privado, M1 debe aplicar la autorización por cuenta
-antes de paginar y calcular los totales.
+paginación y filtro de estado. En M1 `6088c44`, el catálogo incluye
+los videos propios y los de visibilidad pública. La versión desplegada de M1
+determina qué filas puede consultar la cuenta.
 
 El editor consulta la versión vigente y el historial. Solo admite cambios para
 el ID confirmado por el servidor. Al guardar un borrador, M1 lo pasa a listo.

@@ -34,6 +34,7 @@ const items = computed(() => (counts.value.items ?? []).map(row => ({
   scheduledAt: row.scheduled_at,
 })))
 const total = computed(() => counts.value.scheduled + counts.value.published + counts.value.failed)
+const rowTotal = computed(() => dashboard.detailTotal.value ?? total.value)
 const tabCounts = computed(() => activeStatus.value === 'all'
   ? { all: total.value, scheduled: counts.value.scheduled, published: counts.value.published, failed: counts.value.failed }
   : { [activeStatus.value]: total.value })
@@ -108,7 +109,7 @@ async function loadDashboard(): Promise<void> {
   if (isError.value || isBusy.value) return
   if (counts.value.items === undefined) {
     offset.value = 0
-  } else if (offset.value > 0 && offset.value >= total.value) {
+  } else if (offset.value > 0 && offset.value >= rowTotal.value) {
     offset.value = 0
     await loadDashboard()
   }
@@ -189,14 +190,17 @@ defineExpose({ isBusy, loadDashboard })
       </Button>
     </section>
 
+    <p v-if="!isBusy && !isError && rowTotal !== total" role="status">
+      Los totales y el historial cambiaron entre consultas. Actualiza el dashboard para volver a compararlos.
+    </p>
     <PublicationTable
-      v-else
+      v-if="!isError"
       :items="items"
       :active-status="activeStatus"
       :counts="isBusy ? {} : tabCounts"
       :loading="isBusy"
       :empty-title="totalsOnly ? 'Detalle de publicaciones no disponible' : ''"
-      :empty-description="totalsOnly ? 'El servidor solo devuelve totales. Abre Publicaciones para buscar por ID o consultar tus publicaciones recientes.' : ''"
+      :empty-description="totalsOnly ? 'No se pudo recuperar el historial. Actualiza el dashboard o busca una publicación por ID.' : ''"
       @select="selectStatus"
       @track="emit('track', $event)"
     >
@@ -204,14 +208,14 @@ defineExpose({ isBusy, loadDashboard })
         <Button v-if="totalsOnly" variant="secondary" @click="emit('track', null)">Abrir publicaciones</Button>
       </template>
     </PublicationTable>
-    <nav v-if="!isError && counts.items && (offset > 0 || total > (counts.limit ?? pageSize))"
+    <nav v-if="!isError && counts.items && (offset > 0 || rowTotal > (counts.limit ?? pageSize))"
       class="dashboard-pagination" aria-label="Paginación de publicaciones"
     >
       <Button variant="secondary" :disabled="isBusy || offset === 0"
         @click="changePage(Math.max(0, offset - (counts.limit ?? pageSize)))"
       >Anterior</Button>
-      <span aria-live="polite">{{ items.length ? offset + 1 : 0 }}–{{ offset + items.length }} de {{ total }}</span>
-      <Button variant="secondary" :disabled="isBusy || offset + (counts.limit ?? pageSize) >= total"
+      <span aria-live="polite">{{ items.length ? offset + 1 : 0 }}–{{ offset + items.length }} de {{ rowTotal }}</span>
+      <Button variant="secondary" :disabled="isBusy || offset + (counts.limit ?? pageSize) >= rowTotal"
         @click="changePage(offset + (counts.limit ?? pageSize))"
       >Siguiente</Button>
     </nav>
@@ -229,6 +233,7 @@ defineExpose({ isBusy, loadDashboard })
 }
 
 .dashboard-workspace {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: var(--space-6);
 }
