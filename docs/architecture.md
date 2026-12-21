@@ -103,9 +103,9 @@ componentes permanecen locales al componente, preferentemente mediante
 
 ### `api/`
 
-Es el único punto de integración HTTP de la UI. Se prioriza `fetch` mediante
+Los clientes de dominio pueden vivir en `features/<feature>/api/` y comparten `shared/api/http.ts`. Se prioriza `fetch` mediante
 funciones pequeñas y tipadas. `src/api/dashboard.api.ts` refleja únicamente el
-contrato `GET /api/dashboard` confirmado por US-D5, con `from` y `to` opcionales.
+contrato `GET /api/dashboard`, con filtros de fechas y estado y paginación por `limit` y `offset`.
 El dashboard y la actividad usan el cliente HTTP compartido y `withSession`
 para enviar el JWT y reintentar una vez tras un 401. La base configurada es
 el origen del Gateway sin el sufijo `/api`.
@@ -113,8 +113,11 @@ el origen del Gateway sin el sufijo `/api`.
 La vista de actividad consume `GET /api/events/stream` mediante SSE y conserva
 los últimos 500 mensajes en memoria. Al reconectar envía `Last-Event-ID`.
 La fuente y la autorización por propietario dependen de M4. Si el Gateway
-responde 503, la UI ofrece reintentar. El historial por correlación sigue
-deshabilitado en M4 y la UI no consulta M2 directamente.
+responde 503, la UI ofrece reintentar. El historial por correlación se consulta en
+`GET /api/events/{correlationId}` a través de M4, que filtra por propietario.
+Con filas, el dashboard permite abrir el seguimiento de M3 por `publication_id`
+y desde allí consultar el historial de M2 por `correlationId`. Sin proyección,
+M4 puede responder solo con totales. En ese caso la UI ofrece abrir Publicaciones.
 
 Las funciones `*.api.ts` no deben contener componentes ni estado visual, ni
 inventar rutas, payloads o respuestas. `useDashboardCounts` traduce la

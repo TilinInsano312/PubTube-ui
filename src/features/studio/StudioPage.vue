@@ -5,8 +5,8 @@ import { TimelineView } from '../timeline'
 
 <template>
   <StudioWorkspace>
-    <template #activity>
-      <TimelineView />
+    <template #activity="{ query }">
+      <TimelineView :history-query="query" />
     </template>
   </StudioWorkspace>
 </template>

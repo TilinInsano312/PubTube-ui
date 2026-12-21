@@ -1,4 +1,9 @@
 import { ApiError, apiRequest } from '../../../shared/api/http'
+import { useSession } from '../../session/useSession'
+
+function contentRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  return useSession().withSession(() => apiRequest<T>(path, init))
+}
 
 export type VideoStatus = 'borrador' | 'listo' | 'programado' | 'publicado'
 export type VideoVisibility = 'public' | 'unlisted' | 'private'
@@ -115,27 +120,27 @@ export function getContentCatalog(
   if (params.size !== undefined) searchParams.set('size', String(params.size))
 
   const query = searchParams.toString()
-  return apiRequest<GetContentResponse>(`/api/content${query ? `?${query}` : ''}`, { signal })
+  return contentRequest<GetContentResponse>(`/api/content${query ? `?${query}` : ''}`, { signal })
 }
 
 export function getContentHistory(
   contentId: string,
   signal?: AbortSignal,
 ): Promise<ContentHistoryResponse> {
-  return apiRequest<ContentHistoryResponse>(
+  return contentRequest<ContentHistoryResponse>(
     `/api/content/${encodeURIComponent(contentId)}/history`,
     { signal },
   )
 }
 
 export function getMetadataVersion(contentId: string, version: number): Promise<MetadataResponse> {
-  return apiRequest<MetadataResponse>(
+  return contentRequest<MetadataResponse>(
     `/api/content/${encodeURIComponent(contentId)}/metadata/versions/${version}`,
   )
 }
 
 export function updateMetadata(contentId: string, payload: MetadataPayload): Promise<MetadataResponse> {
-  return apiRequest<MetadataResponse>(`/api/content/${encodeURIComponent(contentId)}/metadata`, {
+  return contentRequest<MetadataResponse>(`/api/content/${encodeURIComponent(contentId)}/metadata`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   })
@@ -144,7 +149,7 @@ export function updateMetadata(contentId: string, payload: MetadataPayload): Pro
 export function uploadThumbnail(contentId: string, file: File): Promise<UploadThumbnailResponse> {
   const formData = new FormData()
   formData.append('file', file)
-  return apiRequest<UploadThumbnailResponse>(
+  return contentRequest<UploadThumbnailResponse>(
     `/api/content/${encodeURIComponent(contentId)}/thumbnail`,
     { method: 'POST', body: formData },
   )
@@ -189,13 +194,13 @@ export async function uploadVideo(
     onProgress({ phase: 'checksum', percent, uploadedBytes: 0, totalBytes: file.size })
   }, signal)
 
-  const initialized = await apiRequest<InitUploadResponse>('/api/content/init', {
+  const initialized = await contentRequest<InitUploadResponse>('/api/content/init', {
     method: 'POST',
     body: JSON.stringify({ filename: file.name, mimeType, sizeBytes: file.size, checksum }),
     signal,
   })
   const sessionId = initialized.uploadSessionId
-  const status = await apiRequest<UploadStatusResponse>(
+  const status = await contentRequest<UploadStatusResponse>(
     `/api/content/upload/${encodeURIComponent(sessionId)}/status`,
     { signal },
   )
@@ -214,7 +219,7 @@ export async function uploadVideo(
 
     const start = (partNumber - 1) * PART_SIZE
     const chunk = file.slice(start, Math.min(start + PART_SIZE, file.size))
-    const signed = await apiRequest<PresignedUrlResponse>(
+    const signed = await contentRequest<PresignedUrlResponse>(
       `/api/content/${encodeURIComponent(sessionId)}/part/${partNumber}`,
       { signal },
     )
@@ -239,7 +244,7 @@ export async function uploadVideo(
   }
 
   const parts = Array.from(completedParts.values()).sort((a, b) => a.PartNumber - b.PartNumber)
-  const completed = await apiRequest<CompleteUploadResponse>(
+  const completed = await contentRequest<CompleteUploadResponse>(
     `/api/content/upload/${encodeURIComponent(sessionId)}/complete`,
     { method: 'POST', body: JSON.stringify({ parts: parts.map(({ PartNumber, ETag }) => ({ PartNumber, ETag })) }), signal },
   )

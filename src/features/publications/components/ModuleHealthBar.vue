@@ -14,7 +14,7 @@ const errorMessage = ref('')
 const loading = ref(false)
 
 const isAuthenticated = computed(() => session.status === 'authenticated')
-const modeLabel = computed(() => (health.value?.publisherMode === 'youtube' ? 'YouTube real' : health.value?.publisherMode === 'mock' ? 'Simulado (mock)' : health.value?.publisherMode ?? ''))
+const modeLabel = computed(() => (health.value?.publisherMode === 'youtube' ? 'YouTube real' : health.value?.publisherMode === 'mock' ? 'Simulado' : health.value?.publisherMode ?? ''))
 
 async function load(): Promise<void> {
   if (!isAuthenticated.value || loading.value) return
@@ -38,10 +38,10 @@ defineExpose({ load })
 
 <template>
   <section class="health-bar" aria-label="Estado del Módulo 3">
-    <strong>Módulo 3</strong>
+    <strong>Servicio de publicación</strong>
     <template v-if="health">
       <StatusBadge :tone="health.publisherMode === 'youtube' ? 'success' : 'info'" :label="`Publicador: ${modeLabel}`" />
-      <StatusBadge :tone="health.schedulerRunning ? 'success' : 'danger'" :label="health.schedulerRunning ? 'Scheduler activo' : 'Scheduler detenido'" />
+      <StatusBadge :tone="health.schedulerRunning ? 'success' : 'danger'" :label="health.schedulerRunning ? 'Programador activo' : 'Programador detenido'" />
       <span class="health-jobs">{{ health.pendingJobs }} {{ health.pendingJobs === 1 ? 'publicación en cola' : 'publicaciones en cola' }}</span>
     </template>
     <span v-else-if="!isAuthenticated" class="health-muted">Inicia sesión para ver el estado del módulo.</span>

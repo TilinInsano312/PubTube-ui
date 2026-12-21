@@ -10,6 +10,8 @@ import PublicationTable from './components/PublicationTable.vue'
 import type { DashboardDateFilters, PublicationStatusFilter } from './dashboard.types'
 import { useDashboardCounts } from './useDashboardCounts'
 
+const emit = defineEmits<{ track: [publishId: string | null] }>()
+
 const defaultFilters: DashboardDateFilters = {
   from: '',
   to: '',
@@ -194,9 +196,14 @@ defineExpose({ isBusy, loadDashboard })
       :counts="isBusy ? {} : tabCounts"
       :loading="isBusy"
       :empty-title="totalsOnly ? 'Detalle de publicaciones no disponible' : ''"
-      :empty-description="totalsOnly ? 'Puedes consultar los totales, pero aún no hay detalles por publicación.' : ''"
+      :empty-description="totalsOnly ? 'El servidor solo devuelve totales. Abre Publicaciones para buscar por ID o consultar tus publicaciones recientes.' : ''"
       @select="selectStatus"
-    />
+      @track="emit('track', $event)"
+    >
+      <template #emptyAction>
+        <Button v-if="totalsOnly" variant="secondary" @click="emit('track', null)">Abrir publicaciones</Button>
+      </template>
+    </PublicationTable>
     <nav v-if="!isError && counts.items && (offset > 0 || total > (counts.limit ?? pageSize))"
       class="dashboard-pagination" aria-label="Paginación de publicaciones"
     >

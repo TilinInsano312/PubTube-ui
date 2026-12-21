@@ -92,7 +92,7 @@ async function submit(): Promise<void> {
 <template>
   <section class="schedule-card" aria-labelledby="schedule-title">
     <header><CalendarClock :size="20" /><h2 id="schedule-title">Programar publicación</h2></header>
-    <p class="schedule-help">El Módulo 3 publicará el video en YouTube a la hora elegida y reintentará solo si el error es transitorio.</p>
+    <p class="schedule-help">Elige cuándo se procesará el video. La hora corresponde a la zona seleccionada.</p>
 
     <div v-if="blockedReason" class="schedule-note" role="status"><AlertCircle :size="16" /><span>{{ blockedReason }}</span></div>
     <div v-else-if="sessionPending" class="schedule-note" role="status"><span>Comprobando la sesión…</span></div>
@@ -104,7 +104,7 @@ async function submit(): Promise<void> {
 
     <form class="schedule-form" @submit.prevent="submit">
       <label v-if="editableContentId">ID del contenido
-        <input v-model="typedContentId" autocomplete="off" maxlength="64" placeholder="contentId del Módulo 1" :disabled="submitting" />
+        <input v-model="typedContentId" autocomplete="off" maxlength="64" placeholder="ID del video en la biblioteca" :disabled="submitting" />
       </label>
       <div class="schedule-row">
         <label>Fecha<input v-model="date" type="date" required :disabled="submitting" /></label>

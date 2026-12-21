@@ -19,13 +19,13 @@ const steps = computed<Step[]>(() => {
   const scheduled: Step = {
     key: 'scheduled',
     label: 'Programada',
-    detail: retrying ? `Reintento en espera (intento ${attempts + 1})` : 'En cola del scheduler',
+    detail: retrying ? `Reintento en espera (intento ${attempts + 1})` : 'En cola',
     state: state === 'pending' ? 'current' : 'done',
   }
   const publishing: Step = {
     key: 'publishing',
     label: 'Publicando',
-    detail: 'Subida a YouTube',
+    detail: 'En proceso',
     state: state === 'publishing' ? 'current' : state === 'pending' ? 'upcoming' : state === 'cancelled' ? 'upcoming' : 'done',
   }
   const outcome: Step =
@@ -33,7 +33,7 @@ const steps = computed<Step[]>(() => {
       ? { key: 'outcome', label: 'Fallida', detail: 'No se reintenta automáticamente', state: 'error' }
       : state === 'cancelled'
         ? { key: 'outcome', label: 'Cancelada', detail: 'No se publicará', state: 'error' }
-        : { key: 'outcome', label: 'Publicada', detail: 'Video aceptado por YouTube', state: state === 'published' ? 'done' : 'upcoming' }
+        : { key: 'outcome', label: 'Publicada', detail: 'Proceso completado', state: state === 'published' ? 'done' : 'upcoming' }
   return [scheduled, publishing, outcome]
 })
 </script>

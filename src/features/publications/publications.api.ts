@@ -25,6 +25,12 @@ export function getPublicationStatus(publishId: string): Promise<PublicationStat
   )
 }
 
+export function retryPublication(publishId: string): Promise<PublicationStatus> {
+  return withSession(() =>
+    apiRequest<PublicationStatus>(`/api/publish/${encodeURIComponent(publishId)}/now`, { method: 'POST' }),
+  )
+}
+
 interface HealthEnvelope {
   status: string
   data: ModuleHealth

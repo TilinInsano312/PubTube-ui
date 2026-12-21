@@ -22,6 +22,8 @@ describe('navegación de PubTube Studio', () => {
     expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Biblioteca')
     expect(request).not.toHaveBeenCalled()
     expect(wrapper.find('[data-test="activity"]').exists()).toBe(false)
+    await wrapper.get('[aria-label="Publicaciones"]').trigger('click')
+    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Publicaciones')
     await panel.trigger('click')
     expect(request).toHaveBeenCalledTimes(1)
     expect(wrapper.get('.navigation-rail').element).toBe(rail)

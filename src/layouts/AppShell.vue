@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
         </template>
       </Topbar>
 
-      <main class="app-shell__content">
+      <main class="app-shell__content" tabindex="-1">
         <slot />
       </main>
     </div>

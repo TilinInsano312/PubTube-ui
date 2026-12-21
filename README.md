@@ -12,6 +12,12 @@ npm install
 npm run dev
 ```
 
+Para usar todos los módulos en desarrollo, configura en `.env.local`
+`VITE_API_BASE_URL=/` y `DEV_PROXY_GATEWAY=http://127.0.0.1:8000` si el
+Gateway escucha en ese puerto. Reinicia Vite después de cambiar el archivo.
+El proxy reenvía `/api/` y tiene prioridad sobre los proxies individuales.
+Las URL firmadas de Garage deben ser accesibles desde el navegador.
+
 Integraciones por módulo: [Módulo 1](docs/module1/frontend.md) y
 [Módulo 3](docs/module3/frontend.md), que explica también cómo probar en
 local con el proxy de Vite.

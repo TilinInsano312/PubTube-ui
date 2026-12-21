@@ -20,10 +20,15 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
+  track: [publishId: string]
   select: [status: PublicationStatusFilter]
 }>()
 
 const titleId = useId()
+const scheduledTime = new Intl.DateTimeFormat('es-ES', {
+  day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
+})
 
 const statusMetadata: Record<
   PublicationStatus,
@@ -99,6 +104,7 @@ function emptyDescription(): string {
     <div v-else-if="props.items.length === 0" class="publication-table__empty" role="status">
       <h3>{{ emptyTitle() }}</h3>
       <p>{{ emptyDescription() }}</p>
+      <slot name="emptyAction" />
     </div>
 
     <div v-else class="publication-table__scroll">
@@ -110,7 +116,8 @@ function emptyDescription(): string {
           <tr>
             <th scope="col">Contenido</th>
             <th scope="col">Estado</th>
-            <th scope="col">Fecha programada</th>
+            <th scope="col">Fecha programada (UTC)</th>
+            <th scope="col">Seguimiento</th>
           </tr>
         </thead>
         <tbody>
@@ -128,7 +135,12 @@ function emptyDescription(): string {
               />
             </td>
             <td>
-              <time :datetime="item.scheduledAt">{{ item.scheduledAt }}</time>
+              <time :datetime="item.scheduledAt">{{ scheduledTime.format(new Date(item.scheduledAt)) }}</time>
+            </td>
+            <td>
+              <button type="button" class="track" :aria-label="`Ver publicación ${item.id}`" @click="emit('track', item.id)">
+                Ver publicación
+              </button>
             </td>
           </tr>
         </tbody>
@@ -196,6 +208,18 @@ thead th {
   font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
 }
+
+.track {
+  padding: var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--color-action-primary);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.track:hover { background: var(--color-action-primary-soft); }
 
 tbody th {
   color: var(--color-text-primary);
@@ -274,7 +298,7 @@ tbody tr:last-child td {
 
 .publication-table__empty p {
   color: var(--color-text-secondary);
-  margin: var(--space-2) 0 0;
+  margin: var(--space-2) 0 var(--space-4);
 }
 
 @media (max-width: 599px) {

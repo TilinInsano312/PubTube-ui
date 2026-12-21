@@ -64,6 +64,17 @@ describe('US-A6: catálogo paginado de contenido', () => {
     expect(wrapper.text()).toContain('Página 1 de 2')
   })
 
+  it('alterna la vista sin repetir la consulta y abre el video seleccionado', async () => {
+    const spy = vi.spyOn(contentApi, 'getContentCatalog').mockResolvedValue(sampleCatalog)
+    const wrapper = mount(LibraryScreen)
+    await flushPromises()
+    await wrapper.get('[aria-label="Lista"]').trigger('click')
+    expect(wrapper.get('[aria-label="Lista"]').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('.video-list .card-trigger').trigger('click')
+    expect(wrapper.emitted('openContent')).toEqual([[sampleCatalog.items[0].id]])
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
   it('filtra por estado y cambia página y tamaño de página contra GET /api/content', async () => {
     const spy = vi.spyOn(contentApi, 'getContentCatalog').mockResolvedValue(sampleCatalog)
     const wrapper = mount(LibraryScreen)

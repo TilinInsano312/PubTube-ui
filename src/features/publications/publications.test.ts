@@ -92,6 +92,28 @@ describe('seguimiento con consultas periódicas', () => {
   const now = Date.parse('2026-12-05T15:00:00Z')
   const base = (body: FakeResponse) => body.body as PublicationStatus
 
+  it('reintenta una sola vez por acción y reactiva el seguimiento tras el 202', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { calls } = installFakeBackend({
+      ...SESSION_ROUTES,
+      'GET /api/publish/pub-1/status': [status('failed', { attempts: 1 }), status('published', { attempts: 2 })],
+      'POST /api/publish/pub-1/now': { ...status('pending', { attempts: 1 }), status: 202 },
+    })
+    await login()
+    const scope = effectScope()
+    const tracker = scope.run(() => usePublicationStatus())!
+    await tracker.track('pub-1')
+    await Promise.all([tracker.retry(), tracker.retry()])
+    expect(calls.filter(call => call.path.endsWith('/now'))).toHaveLength(1)
+    expect(calls.at(-1)?.headers.get('authorization')).toBe('Bearer token-ana')
+    expect(tracker.status.value?.state).toBe('pending')
+    expect(tracker.polling.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(tracker.status.value?.state).toBe('published')
+    expect(tracker.polling.value).toBe(false)
+    scope.stop()
+  })
+
   it('consulta rápido si la hora está cerca o publicando, lento si falta o hay reintento, y nunca en estado final', () => {
     expect(nextPollDelay(base(status('pending', { scheduleAt: '2026-12-05T15:01:00Z' })), now, options)).toBe(3_000)
     expect(nextPollDelay(base(status('pending', { scheduleAt: '2026-12-05T18:00:00Z' })), now, options)).toBe(30_000)

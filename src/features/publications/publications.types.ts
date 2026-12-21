@@ -51,9 +51,9 @@ export interface StateInfo {
 }
 
 export const STATE_INFO: Record<PublishState, StateInfo> = {
-  pending: { label: 'Programada', tone: 'info', description: 'En cola. El Módulo 3 la publicará a la hora indicada.' },
-  publishing: { label: 'Publicando', tone: 'warning', description: 'Subiendo el video a YouTube.' },
-  published: { label: 'Publicada', tone: 'success', description: 'YouTube aceptó el video.' },
+  pending: { label: 'Programada', tone: 'info', description: 'En cola hasta la hora programada.' },
+  publishing: { label: 'Publicando', tone: 'warning', description: 'El publicador está procesando el video.' },
+  published: { label: 'Publicada', tone: 'success', description: 'El publicador completó la operación.' },
   failed: { label: 'Fallida', tone: 'danger', description: 'Error definitivo o intentos agotados. No se reintenta sola.' },
   cancelled: { label: 'Cancelada', tone: 'neutral', description: 'La publicación se canceló antes de ejecutarse.' },
 }

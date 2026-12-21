@@ -70,6 +70,18 @@ describe('US-A2.5 y US-A3: historial de versiones y miniatura del contenido', ()
     expect(snapshot.text()).toContain('borrador')
   })
 
+  it('impide aplicar datos de un video a un ID aún sin consultar', async () => {
+    vi.spyOn(contentApi, 'getContentHistory').mockResolvedValue(baseHistory())
+    const save = vi.spyOn(contentApi, 'updateMetadata')
+    const wrapper = mount(MetadataEditorScreen, { props: { initialContentId: CONTENT_ID } })
+    await flushPromises()
+    await wrapper.get('#content-id').setValue('22222222-2222-4222-8222-222222222222')
+    await wrapper.get('.form-card').trigger('submit')
+    expect(save).not.toHaveBeenCalled()
+    expect(wrapper.get('#thumbnail-file').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.form-footer button').attributes('disabled')).toBeDefined()
+  })
+
   it('sube una miniatura PNG/JPG válida y muestra la referencia asociada al video', async () => {
     vi.spyOn(contentApi, 'getContentHistory').mockResolvedValue(baseHistory('borrador'))
     const uploadSpy = vi.spyOn(contentApi, 'uploadThumbnail').mockResolvedValue({

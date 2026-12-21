@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { AlertCircle, ChevronLeft, ChevronRight, Film, RefreshCw, Upload } from '@lucide/vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
+import { AlertCircle, ChevronLeft, ChevronRight, Film, LayoutGrid, List, PencilLine, RefreshCw, Upload } from '@lucide/vue'
 import { getContentCatalog, type CatalogVideoItem, type VideoStatus } from '../api/content.api'
 import VideoCard from './VideoCard.vue'
 
@@ -22,6 +22,7 @@ const statusTabs: ReadonlyArray<{ id: StatusFilter; label: string }> = [
 
 const pageSizeOptions = [6, 10, 20, 50] as const
 
+const compact = ref(false)
 const activeStatus = ref<StatusFilter>('all')
 const currentPage = ref(1)
 const pageSize = ref<number>(10)
@@ -53,12 +54,18 @@ async function fetchCatalog(): Promise<void> {
       },
       controller.signal,
     )
+    if (controller.signal.aborted) return
+    if (!Array.isArray(response?.items)) throw new Error('No se recibió el catálogo. Comprueba la conexión con el servidor.')
+    if (currentPage.value > Math.max(1, response.totalPages)) {
+      currentPage.value = Math.max(1, response.totalPages)
+      return fetchCatalog()
+    }
     items.value = response.items
     totalItems.value = response.totalItems
     totalPages.value = response.totalPages
     currentPage.value = response.currentPage
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') return
+    if (controller.signal.aborted) return
     items.value = []
     totalItems.value = 0
     totalPages.value = 0
@@ -91,6 +98,12 @@ function goToPage(nextPage: number): void {
   void fetchCatalog()
 }
 
+let firstActivation = true
+onActivated(() => {
+  if (!firstActivation) void fetchCatalog()
+  firstActivation = false
+})
+
 onMounted(() => {
   void fetchCatalog()
 })
@@ -105,15 +118,15 @@ onBeforeUnmount(() => {
     <section class="catalog-header-card" aria-labelledby="library-title">
       <div class="catalog-heading-row">
         <div>
-          <h1 id="library-title">Catálogo de publicaciones</h1>
+          <h1 id="library-title">Biblioteca de videos</h1>
           <p>
-            <template v-if="loading">Consultando publicaciones…</template>
-            <template v-else>{{ totalItems }} {{ totalItems === 1 ? 'video encontrado' : 'videos encontrados' }}</template>
+            <template v-if="loading">Cargando videos…</template>
+            <template v-else-if="!errorMessage">{{ totalItems }} {{ totalItems === 1 ? 'video encontrado' : 'videos encontrados' }}</template>
           </p>
         </div>
 
         <div class="catalog-actions">
-          <button class="text-link" type="button" @click="emit('editById')">Editar por ID</button>
+          <button class="text-link" type="button" @click="emit('editById')"><PencilLine :size="16" aria-hidden="true" /> Editar por ID</button>
           <button
             class="icon-button"
             type="button"
@@ -126,19 +139,25 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="status-tabs" role="tablist" aria-label="Filtrar publicaciones por estado">
-        <button
-          v-for="tab in statusTabs"
-          :key="tab.id"
-          type="button"
-          role="tab"
-          :aria-selected="activeStatus === tab.id"
-          :class="{ active: activeStatus === tab.id }"
-          @click="selectStatus(tab.id)"
-        >
-          {{ tab.label }}
-          <span v-if="activeStatus === tab.id && !loading" class="tab-count">{{ totalItems }}</span>
-        </button>
+      <div class="catalog-toolbar">
+        <div class="status-tabs" role="tablist" aria-label="Filtrar videos por estado">
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            :aria-selected="activeStatus === tab.id"
+            :class="{ active: activeStatus === tab.id }"
+            @click="selectStatus(tab.id)"
+          >
+            {{ tab.label }}
+            <span v-if="activeStatus === tab.id && !loading && !errorMessage" class="tab-count">{{ totalItems }}</span>
+          </button>
+        </div>
+        <div class="view-options" role="group" aria-label="Vista de la biblioteca">
+          <button class="icon-button" aria-label="Cuadrícula" title="Cuadrícula" :aria-pressed="!compact" @click="compact = false"><LayoutGrid :size="17" /></button>
+          <button class="icon-button" aria-label="Lista" title="Lista" :aria-pressed="compact" @click="compact = true"><List :size="18" /></button>
+        </div>
       </div>
     </section>
 
@@ -168,11 +187,12 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
-    <section v-else-if="items.length" class="video-grid" aria-label="Videos del catálogo">
+    <section v-else-if="items.length" :class="compact ? 'video-list' : 'video-grid'" aria-label="Videos del catálogo">
       <VideoCard
         v-for="item in items"
         :key="item.id"
         :item="item"
+        :compact="compact"
         @select="emit('openContent', $event)"
       />
     </section>
@@ -202,7 +222,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <footer class="pagination-card">
+    <footer v-if="items.length && !loading" class="pagination-card">
       <div class="pagination-summary">
         <span>Mostrando {{ rangeStart }}–{{ rangeEnd }} de {{ totalItems }} videos</span>
         <label class="page-size-control">
@@ -257,7 +277,6 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.catalog-header-card,
 .pagination-card,
 .empty-state {
   background: var(--color-background-surface);
@@ -267,8 +286,36 @@ onBeforeUnmount(() => {
 
 .catalog-header-card {
   display: grid;
-  gap: 14px;
-  padding: 18px 20px 14px;
+  gap: var(--space-4);
+}
+
+.catalog-toolbar, .view-options, .video-list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.catalog-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border-default);
+  padding-bottom: var(--space-3);
+}
+
+.video-list {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.icon-button[aria-pressed="true"], .status-tabs button.active {
+  color: var(--color-action-primary-content);
+  background: var(--color-action-primary);
+  border-color: var(--color-action-primary);
+}
+
+.icon-button:hover:not(:disabled), .status-tabs button:hover:not(.active) {
+  background: var(--color-action-primary-soft-strong);
+  color: var(--color-action-primary-active);
 }
 
 .catalog-heading-row {
@@ -280,7 +327,7 @@ onBeforeUnmount(() => {
 
 .catalog-heading-row h1 {
   margin: 0 0 4px;
-  font-size: var(--font-size-heading-2);
+  font-size: var(--font-size-heading-1);
 }
 
 .catalog-heading-row p {
@@ -296,9 +343,13 @@ onBeforeUnmount(() => {
 }
 
 .text-link {
-  border: 0;
-  padding: 6px 0;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-background-surface);
   color: var(--color-action-primary);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-medium);
@@ -335,9 +386,7 @@ onBeforeUnmount(() => {
 .status-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-default);
+  gap: var(--space-2);
 }
 
 .status-tabs button {
@@ -353,13 +402,8 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.status-tabs button.active {
-  background: var(--color-action-primary-soft);
-  color: var(--color-action-primary);
-  font-weight: var(--font-weight-semibold);
-}
-
 .tab-count {
+  color: var(--color-action-primary);
   padding: 1px 7px;
   border-radius: var(--radius-full);
   background: var(--color-background-surface);
@@ -393,7 +437,7 @@ onBeforeUnmount(() => {
 
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: 16px;
 }
 
@@ -544,6 +588,7 @@ onBeforeUnmount(() => {
 }
 
 .pagination-controls {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -586,7 +631,11 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 640px) {
-  .catalog-heading-row,
+  .catalog-heading-row { flex-wrap: wrap; gap: var(--space-3); }
+  .catalog-heading-row h1 { line-height: var(--line-height-heading-1); }
+  .catalog-actions { width: 100%; justify-content: space-between; }
+  .status-tabs { gap: var(--space-1); }
+  .status-tabs button { padding-inline: var(--space-2); }
   .pagination-card {
     flex-direction: column;
     align-items: flex-start;
@@ -596,5 +645,8 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinning, .skeleton-thumb, .skeleton-line { animation: none; }
 }
 </style>
