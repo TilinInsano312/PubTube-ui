@@ -104,9 +104,38 @@ const cards = [
   width: var(--space-10);
 }
 
-@media (max-width: 899px) {
-  .kpi-summary {
-    grid-template-columns: 1fr;
+.kpi-summary :deep(.ui-kpi-item) {
+  border-radius: 12px;
+  padding: var(--space-5);
+  gap: var(--space-4);
+}
+.kpi-summary :deep(.ui-kpi-item__icon) {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: 12px;
+}
+.kpi-summary :deep(.ui-kpi-item__value) {
+  font-size: 26px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kpi-summary :deep(.ui-kpi-item__label) { font-weight: var(--font-weight-semibold); }
+
+@media (max-width: 640px) {
+  .kpi-summary { gap: var(--space-2); }
+  .kpi-summary :deep(.ui-kpi-item), .kpi-summary__skeleton {
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) 2px;
+    text-align: center;
   }
+  .kpi-summary :deep(.ui-kpi-item__icon), .kpi-summary__skeleton-icon {
+    width: var(--space-8);
+    height: var(--space-8);
+    border-radius: var(--radius-lg);
+  }
+  .kpi-summary :deep(.ui-kpi-item__label) { font-size: clamp(11px, 3vw, 13px); }
+  .kpi-summary :deep(.ui-kpi-item__value) { font-size: 21px; }
 }
 </style>

@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import { Activity, Filter } from '@lucide/vue'
+import { Activity, CheckCircle2, ChevronRight, CircleX, Clock3, FilePenLine, Filter, Upload } from '@lucide/vue'
 import { formatActivityDate, type ActivityGroup as TimelineGroup } from '../model/activity'
+
+const markers: Record<string, typeof Activity> = {
+  'video.uploaded': Upload,
+  'metadata.updated': FilePenLine,
+  'publish.scheduled': Clock3,
+  'publish.completed': CheckCircle2,
+  'publish.failed': CircleX,
+}
 
 const props = defineProps<{
   group: TimelineGroup
@@ -17,8 +25,8 @@ const emit = defineEmits<{
   <article class="activity-group">
     <header class="activity-group__header">
       <div class="activity-group__heading">
-        <span class="activity-group__eyebrow">Referencia de seguimiento</span>
-        <code>{{ props.group.correlationId }}</code>
+        <span class="activity-group__eyebrow">Seguimiento</span>
+        <code :title="props.group.correlationId">{{ props.group.correlationId }}</code>
         <span class="activity-group__count">{{ props.group.events.length }} {{ props.group.events.length === 1 ? 'actividad' : 'actividades' }}</span>
       </div>
       <button
@@ -35,7 +43,9 @@ const emit = defineEmits<{
 
     <ol class="activity-group__events">
       <li v-for="event in props.group.events" :key="event.id" class="activity-group__event">
-        <span class="activity-group__marker" aria-hidden="true"><Activity :size="15" /></span>
+        <span class="activity-group__marker" :data-type="event.type" aria-hidden="true">
+          <component :is="markers[event.type] ?? Activity" :size="17" />
+        </span>
         <button
           class="activity-row"
           type="button"
@@ -43,12 +53,12 @@ const emit = defineEmits<{
           :aria-label="`${event.label}: ${event.summary}`"
           @click="emit('select', event.id)"
         >
-          <time :datetime="event.timestamp">{{ formatActivityDate(event.timestamp) }}</time>
           <span class="activity-row__copy">
             <strong>{{ event.label }}</strong>
             <span>{{ event.summary }}</span>
           </span>
-          <span v-if="event.contentId" class="activity-row__reference">{{ event.contentId }}</span>
+          <time :datetime="event.timestamp">{{ formatActivityDate(event.timestamp) }}</time>
+          <ChevronRight :size="16" aria-hidden="true" />
         </button>
       </li>
     </ol>
@@ -59,7 +69,7 @@ const emit = defineEmits<{
 .activity-group {
   background: var(--color-background-surface);
   border: var(--border-width-default) solid var(--color-border-default);
-  border-radius: var(--radius-lg);
+  border-radius: 12px;
   overflow: hidden;
 }
 
@@ -69,12 +79,13 @@ const emit = defineEmits<{
   display: flex;
   gap: var(--space-3);
   justify-content: space-between;
-  padding: var(--space-4);
+  background: var(--color-background-canvas);
+  padding: var(--space-3) var(--space-5);
 }
 
 .activity-group__heading {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -82,14 +93,16 @@ const emit = defineEmits<{
 .activity-group__eyebrow {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
-  width: 100%;
+  white-space: nowrap;
 }
 
 .activity-group code {
   color: var(--color-text-primary);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-small);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .activity-group__count {
@@ -149,7 +162,7 @@ const emit = defineEmits<{
   cursor: pointer;
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: minmax(145px, 0.35fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   min-width: 0;
   padding: 0;
   text-align: left;
@@ -157,7 +170,7 @@ const emit = defineEmits<{
 }
 
 .activity-row time,
-.activity-row__reference {
+.activity-row svg {
   color: var(--color-text-secondary);
   font-size: var(--font-size-small);
 }
@@ -168,40 +181,31 @@ const emit = defineEmits<{
   min-width: 0;
 }
 
-.activity-row__copy strong,
-.activity-row__copy span {
-  overflow-wrap: anywhere;
-}
-
 .activity-row__copy span {
   color: var(--color-text-secondary);
 }
 
-.activity-row__reference {
-  font-family: var(--font-family-mono);
-  max-width: 220px;
-  overflow-wrap: anywhere;
-  text-align: right;
+.activity-row__copy strong, .activity-row__copy span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-
+.activity-group__event:hover { background: var(--color-primary-50); }
+.activity-group__count { white-space: nowrap; }
+.activity-group__marker[data-type="publish.completed"] { background: var(--color-success-soft); color: var(--color-success-text); }
+.activity-group__marker[data-type="publish.failed"] { background: var(--color-danger-soft); color: var(--color-danger-text); }
+.activity-group__marker[data-type="publish.scheduled"] { background: var(--color-info-soft); color: var(--color-info-text); }
+.activity-group__filter[aria-pressed="true"] { background: var(--color-action-primary); color: var(--color-surface); }
 @media (max-width: 650px) {
-  .activity-group__header {
-    align-items: flex-start;
+  .activity-group__header, .activity-group__event { padding-inline: var(--space-3); }
+  .activity-group__heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-2);
   }
-
-  .activity-group__event {
-    padding-inline: var(--space-3);
-  }
-
-  .activity-row {
-    align-items: start;
-    grid-template-columns: 1fr;
-    gap: var(--space-1);
-  }
-
-  .activity-row__reference {
-    max-width: none;
-    text-align: left;
-  }
+  .activity-group code { grid-row: 2; grid-column: 1 / -1; font-size: var(--font-size-caption); }
+  .activity-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1); }
+  .activity-row svg { grid-column: 2; grid-row: 1 / 3; }
+  .activity-row time { font-size: var(--font-size-caption); }
 }
 </style>

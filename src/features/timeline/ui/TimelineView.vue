@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, CircleDashed, RefreshCw, Wifi, WifiOff } from '@lucide/vue'
+import WorkspaceHeading from '../../../shared/ui/WorkspaceHeading.vue'
+import WorkspaceEmpty from '../../../shared/ui/WorkspaceEmpty.vue'
+import { Activity, AlertCircle, Hash, RefreshCw, SearchX, Wifi, WifiOff } from '@lucide/vue'
 import { Button } from '../../../shared/ui'
 import { correlationUuid, fetchActivityHistory } from '../api/activity-history'
 import type { ActivitySource } from '../api/activity-source'
@@ -33,6 +35,7 @@ const {
   visibleQueuedEvents,
 } = timeline
 const { events: recent, loading: recovering, message: recentMessage, hasMore, load: loadRecent } = useRecentActivity()
+const showReference = ref(false)
 const historyReference = ref('')
 const historyStatus = ref<'idle' | 'loading' | 'empty' | 'ready' | 'error'>('idle')
 const historyMessage = ref('')
@@ -82,6 +85,7 @@ const savedScrollTop = ref(0)
 
 watch(() => props.historyQuery, (query) => {
   if (!query) return
+  showReference.value = true
   historyReference.value = query.reference
   void loadHistory()
 }, { immediate: true })
@@ -124,6 +128,7 @@ function updateFilters(nextFilters: Partial<ActivityFilters>): void {
 
 function clearFilters(): void {
   clearHistory()
+  showReference.value = false
   historyReference.value = ''
   timeline.clearFilters()
 }
@@ -182,29 +187,32 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="timeline-view">
-    <header class="timeline-view__header">
-      <div>
-        <h2>Historial de actividad</h2>
-        <p>Eventos en directo y actividad reciente de tus publicaciones.</p>
-      </div>
-      <div class="timeline-view__status" :class="{ 'timeline-view__status--stale': hasStaleData }" aria-live="polite">
-        <Wifi v-if="!hasStaleData && connectionState !== 'disconnected'" :size="17" aria-hidden="true" />
-        <WifiOff v-else :size="17" aria-hidden="true" />
-        <span>{{ statusLabel }}</span>
-      </div>
-    </header>
+    <WorkspaceHeading title="Historial de actividad">
+      <template #status>
+        <div class="timeline-view__status" :class="{ 'timeline-view__status--stale': hasStaleData || connectionState !== 'connected' }" aria-live="polite">
+          <Wifi v-if="!hasStaleData && connectionState !== 'disconnected'" :size="15" aria-hidden="true" />
+          <WifiOff v-else :size="15" aria-hidden="true" />
+          {{ statusLabel }}
+        </div>
+      </template>
+      <template v-if="!isDetailVisible" #default>
+        <Button variant="secondary" aria-controls="reference-panel" :aria-expanded="showReference" @click="showReference = !showReference">
+          <Hash :size="16" aria-hidden="true" />{{ showReference ? 'Ocultar consulta' : 'Buscar por referencia' }}
+        </Button>
+        <Button :disabled="recovering" @click="showRecent">
+          <RefreshCw :size="15" aria-hidden="true" />{{ historyStatus === 'idle' ? 'Actualizar historial' : 'Volver a recientes' }}
+        </Button>
+      </template>
+    </WorkspaceHeading>
 
-    <div class="timeline-view__recent">
-      <span role="status">{{ recovering ? 'Recuperando actividad…' : recentMessage || 'Referencias recientes de esta cuenta y pestaña' }}</span>
-      <Button variant="secondary" :disabled="recovering" @click="showRecent">
-        {{ historyStatus === 'idle' ? 'Actualizar historial' : 'Volver a recientes' }}
-      </Button>
+    <div v-if="!isDetailVisible && (recovering || recentMessage)" class="timeline-view__recent" role="status">
+      {{ recovering ? 'Recuperando actividad…' : recentMessage }}
     </div>
 
-    <form class="timeline-view__history" @submit.prevent="loadHistory">
+    <form v-show="showReference && !isDetailVisible" id="reference-panel" class="timeline-view__history" @submit.prevent="loadHistory">
       <label for="activity-history-reference">Referencia de seguimiento</label>
       <div>
-        <input id="activity-history-reference" v-model="historyReference" maxlength="64" required />
+        <input id="activity-history-reference" v-model="historyReference" placeholder="Pega el código de seguimiento" maxlength="64" required />
         <Button type="submit" :loading="historyStatus === 'loading'">Consultar historial</Button>
       </div>
       <p v-if="historyStatus === 'loading'" role="status">Consultando historial…</p>
@@ -214,7 +222,7 @@ onBeforeUnmount(() => {
 
     <div v-if="hasStaleData" class="timeline-view__stale" role="status">
       <WifiOff :size="18" aria-hidden="true" />
-      <span>La conexión se interrumpió. Conservamos las filas y filtros actuales; pueden estar desactualizados.</span>
+      <span>La conexión se interrumpió. Los eventos visibles podrían estar desactualizados.</span>
       <button type="button" @click="timeline.retry"><RefreshCw :size="16" aria-hidden="true" /> Reintentar</button>
     </div>
 
@@ -242,24 +250,22 @@ onBeforeUnmount(() => {
         <div v-else-if="status === 'loading'" class="timeline-view__state" role="status">
           <RefreshCw class="timeline-view__spin" :size="20" aria-hidden="true" />
           <strong>Cargando actividad…</strong>
-          <span>Conectando con el Gateway.</span>
+          <span>Conectando con la actividad en directo.</span>
         </div>
 
-        <div v-else-if="status === 'empty'" class="timeline-view__state" role="status">
-          <CircleDashed :size="20" aria-hidden="true" />
-          <strong>No hay actividad disponible todavía</strong>
-          <span>Cuando llegue un evento editorial aparecerá aquí.</span>
-        </div>
-
-        <div v-else-if="status === 'error'" class="timeline-view__state">
-          <strong>No hay eventos para mostrar</strong>
-          <span>Actualiza el historial o consulta una referencia de seguimiento.</span>
-        </div>
-        <div v-else-if="visibleGroups.length === 0" class="timeline-view__state" role="status">
-          <CircleDashed :size="20" aria-hidden="true" />
-          <strong>Sin coincidencias</strong>
-          <span>Hay eventos recibidos, pero ninguno coincide con estos filtros.</span>
-        </div>
+        <WorkspaceEmpty v-else-if="status === 'empty'" class="timeline-view__empty"
+          :icon="Activity" title="Aún no hay actividad"
+          description="Aquí verás las subidas, las ediciones y las publicaciones de tus videos."
+        />
+        <WorkspaceEmpty v-else-if="status === 'error'" class="timeline-view__empty"
+          :icon="AlertCircle" title="No hay eventos para mostrar"
+          description="Actualiza el historial o consulta una referencia de seguimiento."
+        />
+        <WorkspaceEmpty v-else-if="!visibleGroups.length" class="timeline-view__empty"
+          :icon="SearchX" title="Sin coincidencias" description="Prueba con otro título o cambia el tipo de actividad."
+        >
+          <Button variant="ghost" @click="clearFilters">Limpiar filtros</Button>
+        </WorkspaceEmpty>
 
         <div v-else class="timeline-view__groups">
           <ActivityGroup
@@ -283,71 +289,38 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <footer class="timeline-view__footer">
-      <span v-if="lastActivityAt">Última actividad: {{ formatActivityDate(lastActivityAt) }}</span>
-      <span v-else>Sin actividad recibida</span>
+    <footer v-if="lastActivityAt || diagnostics.length" class="timeline-view__footer">
+      <span v-if="lastActivityAt">Última actividad · {{ formatActivityDate(lastActivityAt) }}</span>
       <span v-if="diagnostics.length">Se ignoraron duplicados discrepantes para proteger el historial.</span>
     </footer>
   </div>
 </template>
 
 <style scoped>
-.timeline-view__recent {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-}
-.timeline-view__recent span { flex: 1 1 16rem; }
-.timeline-view__history {
+.timeline-view, .timeline-view__groups {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
-.timeline-view__history div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.timeline-view__recent { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.timeline-view__history, .timeline-view__empty {
+  background: var(--color-background-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
 }
+.timeline-view__history { padding: var(--space-4) var(--space-5); }
+.timeline-view__history label { font-weight: var(--font-weight-semibold); font-size: var(--font-size-small); }
+.timeline-view__history div { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); }
 .timeline-view__history input {
   min-height: var(--control-height-standard);
   padding-inline: var(--space-3);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
-  font: inherit;
   flex: 1 1 20rem;
   min-width: 0;
 }
-.timeline-view__history p {
-  margin: 0;
-}
-
-.timeline-view {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0 auto;
-  max-width: var(--layout-dashboard-width);
-}
-
-.timeline-view__header {
-  align-items: flex-start;
-  display: flex;
-  gap: var(--space-4);
-  justify-content: space-between;
-}
-
-.timeline-view h2 {
-  font-size: var(--font-size-heading-1);
-  line-height: var(--line-height-heading-1);
-  margin: var(--space-1) 0;
-}
-
-.timeline-view__header p {
-  color: var(--color-text-secondary);
-  margin: 0;
-}
+.timeline-view__history p { margin: var(--space-2) 0 0; }
+.timeline-view__history [role="alert"] { color: var(--color-danger-text); }
 
 .timeline-view__status {
   align-items: center;
@@ -357,7 +330,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   flex: 0 0 auto;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
 }
 
 .timeline-view__status--stale {
@@ -409,10 +384,6 @@ onBeforeUnmount(() => {
   outline: 0;
 }
 
-.timeline-view__groups {
-  display: grid;
-  gap: var(--space-4);
-}
 
 .timeline-view__state {
   align-items: center;
@@ -473,15 +444,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 650px) {
-  .timeline-view__header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .timeline-view__status {
-    justify-content: center;
-  }
-
   .timeline-view__stale,
   .timeline-view__error {
     flex-wrap: wrap;

@@ -54,7 +54,8 @@ defineExpose({
   padding: var(--space-3) var(--space-6);
   position: sticky;
   top: 0;
-  z-index: var(--z-content);
+  /* Sobre las acciones del contenido y debajo del menú móvil y su fondo. */
+  z-index: calc(var(--z-navigation) - 2);
 }
 
 .topbar__mobile-menu {

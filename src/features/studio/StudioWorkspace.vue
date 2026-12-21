@@ -2,8 +2,8 @@
 import NotificationBell from '../notifications/NotificationBell.vue'
 import { notificationsKey, useNotifications } from '../notifications/useNotifications'
 import { computed, onMounted, provide, ref, watch } from 'vue'
-import { Plus, RefreshCw } from '@lucide/vue'
-import { Button, IconButton } from '../../shared/ui'
+import { Plus } from '@lucide/vue'
+import { Button } from '../../shared/ui'
 import AppShell from '../../layouts/AppShell.vue'
 import DashboardView from '../dashboard/DashboardView.vue'
 import PublicationsScreen from '../publications/components/PublicationsScreen.vue'
@@ -47,7 +47,6 @@ function showActivity(reference?: string): void {
   moduleView.value = 'activity'
 }
 
-const dashboard = ref<InstanceType<typeof DashboardView> | null>(null)
 const sections = {
   publications: { id: 'publications', title: 'PubTube Studio', description: '' },
   studio: {
@@ -57,8 +56,8 @@ const sections = {
   },
   module4: {
     id: 'dashboard',
-    title: 'Dashboard editorial',
-    description: 'Filtra por fecha y estado para consultar tus publicaciones.',
+    title: 'Dashboard',
+    description: '',
   },
   activity: { id: 'activity', title: 'Actividad', description: '' },
 }
@@ -101,13 +100,6 @@ function startUpload(): void {
     @navigation-select="navigate"
   >
     <template #actions>
-      <IconButton
-        v-if="moduleView === 'module4'"
-        :icon="RefreshCw"
-        label="Actualizar dashboard"
-        :loading="dashboard?.isBusy"
-        @click="dashboard?.loadDashboard()"
-      />
       <NotificationBell />
       <Button v-if="moduleView === 'studio'" @click="startUpload">
         <span class="action-label"><Plus :size="17" /> Nuevo video</span>
@@ -140,7 +132,7 @@ function startUpload(): void {
       @history="showActivity"
     />
     <KeepAlive>
-      <DashboardView v-if="moduleView === 'module4'" ref="dashboard" @track="showPublications" />
+      <DashboardView v-if="moduleView === 'module4'" @track="showPublications" />
     </KeepAlive>
     <div v-show="moduleView === 'activity'">
       <slot name="activity" :query="historyQuery" :active="moduleView === 'activity'" />
