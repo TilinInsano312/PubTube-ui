@@ -20,8 +20,8 @@ const emit = defineEmits<{
 
     <header class="activity-detail__header">
       <div>
-        <span class="activity-detail__eyebrow">{{ props.activity.label }}</span>
-        <h2 id="activity-detail-title">{{ props.activity.summary }}</h2>
+        <h2 id="activity-detail-title">{{ props.activity.label }}</h2>
+        <div class="activity-detail__summary">{{ props.activity.summary }}</div>
         <p>Consulta de solo lectura. Los datos operativos sensibles no se muestran.</p>
       </div>
       <ShieldCheck :size="24" aria-hidden="true" />
@@ -40,7 +40,7 @@ const emit = defineEmits<{
 .activity-detail {
   background: var(--color-background-surface);
   border: var(--border-width-default) solid var(--color-border-default);
-  border-radius: var(--radius-lg);
+  border-radius: 12px;
   padding: var(--space-6);
 }
 
@@ -67,24 +67,21 @@ const emit = defineEmits<{
 }
 
 .activity-detail__header svg {
-  color: var(--color-status-info-text);
+  color: var(--color-action-primary);
   flex: 0 0 auto;
 }
 
-.activity-detail__eyebrow {
-  color: var(--color-action-primary);
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-semibold);
-}
-
-.activity-detail h2 {
-  font-size: var(--font-size-heading-1);
-  line-height: var(--line-height-heading-1);
-  margin: var(--space-1) 0;
+.activity-detail__summary {
   overflow-wrap: anywhere;
+  margin: var(--space-2) 0;
 }
-
+.activity-detail h2 {
+  font-size: var(--font-size-heading-2);
+  line-height: var(--line-height-heading-2);
+  margin: 0;
+}
 .activity-detail p {
+  font-size: var(--font-size-small);
   color: var(--color-text-secondary);
   margin: 0;
 }

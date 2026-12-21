@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { Download, FileClock, RefreshCw } from '@lucide/vue'
+import WorkspaceHeading from '../../shared/ui/WorkspaceHeading.vue'
 import { computed, onActivated, reactive, ref } from 'vue'
 import type { DashboardErrorCode } from '../../api/dashboard.types'
-import { Button } from '../../shared/ui'
+import { Button, IconButton } from '../../shared/ui'
 import { exportReport } from '../../api/reports.api'
 import ReportsPanel from './ReportsPanel.vue'
 import DashboardFilters from './components/DashboardFilters.vue'
@@ -153,12 +155,28 @@ function changePage(nextOffset: number): void {
 onActivated(() => {
   void loadDashboard()
 })
-
-defineExpose({ isBusy, loadDashboard })
 </script>
 
 <template>
   <div class="dashboard-workspace">
+    <WorkspaceHeading title="Resumen de publicaciones">
+      <template #status>
+        <IconButton :icon="RefreshCw" label="Actualizar dashboard" title="Actualizar dashboard"
+          size="small" :loading="isBusy" @click="loadDashboard()"
+        />
+      </template>
+      <Button variant="secondary" :aria-expanded="showReports" @click="showReports = !showReports">
+        <FileClock :size="16" aria-hidden="true" />{{ showReports ? 'Ocultar informes' : 'Gestionar informes' }}
+      </Button>
+      <Button :disabled="isBusy || isError || exporting" @click="downloadPdf">
+        <Download :size="16" aria-hidden="true" />{{ exporting ? 'Generando…' : 'Exportar PDF' }}
+      </Button>
+    </WorkspaceHeading>
+    <p v-if="exportError" role="alert">{{ exportError }}</p>
+    <ReportsPanel v-if="showReports" />
+
+    <KpiSummary v-if="!isError" :counts="counts" :loading="isBusy" />
+
     <DashboardFilters
       :from="filters.from"
       :to="filters.to"
@@ -170,15 +188,6 @@ defineExpose({ isBusy, loadDashboard })
       @reset="resetFilters"
       @apply="applyFilters"
     />
-
-    <div class="dashboard-report-actions">
-      <Button :disabled="isBusy || isError || exporting" @click="downloadPdf">{{ exporting ? 'Generando…' : 'Exportar PDF' }}</Button>
-      <Button variant="secondary" @click="showReports = !showReports">{{ showReports ? 'Ocultar informes' : 'Gestionar informes' }}</Button>
-    </div>
-    <p v-if="exportError" role="alert">{{ exportError }}</p>
-    <ReportsPanel v-if="showReports" />
-
-    <KpiSummary v-if="!isError" :counts="counts" :loading="isBusy" />
 
     <section v-if="isError" class="dashboard-error" role="alert" aria-labelledby="dashboard-error-title">
       <h2 id="dashboard-error-title" class="dashboard-error__title">
@@ -223,7 +232,7 @@ defineExpose({ isBusy, loadDashboard })
 </template>
 
 <style scoped>
-.dashboard-report-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
 .dashboard-pagination {
   display: flex;
   align-items: center;
@@ -235,7 +244,7 @@ defineExpose({ isBusy, loadDashboard })
 .dashboard-workspace {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 
 .dashboard-error {
