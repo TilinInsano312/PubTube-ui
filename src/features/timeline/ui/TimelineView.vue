@@ -6,15 +6,18 @@ import { correlationUuid, fetchActivityHistory } from '../api/activity-history'
 import type { ActivitySource } from '../api/activity-source'
 import { createGatewayActivitySource } from '../api/gateway-activity-source'
 import { formatActivityDate, type ActivityFilters, type ProjectedActivity } from '../model/activity'
+import { useRecentActivity } from '../model/use-recent-activity'
 import { useTimeline } from '../model/use-timeline'
 import ActivityDetail from './ActivityDetail.vue'
 import ActivityFiltersView from './ActivityFilters.vue'
 import ActivityGroup from './ActivityGroup.vue'
 
 const props = withDefaults(defineProps<{
+  active?: boolean
   historyQuery?: { reference: string }
   source?: ActivitySource
 }>(), {
+  active: true,
   source: createGatewayActivitySource,
 })
 
@@ -29,6 +32,7 @@ const {
   visibleGroups,
   visibleQueuedEvents,
 } = timeline
+const { events: recent, loading: recovering, message: recentMessage, hasMore, load: loadRecent } = useRecentActivity()
 const historyReference = ref('')
 const historyStatus = ref<'idle' | 'loading' | 'empty' | 'ready' | 'error'>('idle')
 const historyMessage = ref('')
@@ -40,7 +44,7 @@ function clearHistory(): void {
   if (historyStatus.value !== 'idle') timeline.setFilters({ correlationId: '' })
   historyStatus.value = 'idle'
   historyMessage.value = ''
-  timeline.setHistoryEvents([])
+  timeline.setHistoryEvents(recent.value)
   selectedEventId.value = null
   timeline.setDetailOpen(false)
 }
@@ -60,7 +64,7 @@ async function loadHistory(): Promise<void> {
   try {
     const events = await fetchActivityHistory(reference, request.signal)
     if (request.signal.aborted) return
-    timeline.setHistoryEvents(events)
+    timeline.setHistoryEvents([...events, ...recent.value])
     timeline.clearFilters()
     timeline.setFilters({ correlationId: reference })
     historyStatus.value = events.length ? 'ready' : 'empty'
@@ -81,6 +85,21 @@ watch(() => props.historyQuery, (query) => {
   historyReference.value = query.reference
   void loadHistory()
 }, { immediate: true })
+
+watch(recent, events => {
+  if (historyStatus.value === 'idle') timeline.setHistoryEvents(events)
+})
+
+watch(() => props.active, active => {
+  if (!active) return
+  timeline.setAtTop(true)
+  if (historyStatus.value === 'idle') void loadRecent()
+}, { immediate: true })
+
+function showRecent() {
+  if (historyStatus.value !== 'idle') clearFilters()
+  void loadRecent()
+}
 
 const selectedEvent = computed<ProjectedActivity | null>(() => (
   selectedEventId.value ? timeline.findEvent(selectedEventId.value) : null
@@ -133,6 +152,7 @@ function closeDetail(): void {
 }
 
 function updateScrollPosition(): void {
+  if (!props.active) return
   const top = window.scrollY || listShell.value?.scrollTop || 0
   timeline.setAtTop(top <= 8)
 }
@@ -165,7 +185,7 @@ onBeforeUnmount(() => {
     <header class="timeline-view__header">
       <div>
         <h2>Historial de actividad</h2>
-        <p>Consulta los eventos editoriales agrupados por referencia de seguimiento.</p>
+        <p>Eventos en directo y actividad reciente de tus publicaciones.</p>
       </div>
       <div class="timeline-view__status" :class="{ 'timeline-view__status--stale': hasStaleData }" aria-live="polite">
         <Wifi v-if="!hasStaleData && connectionState !== 'disconnected'" :size="17" aria-hidden="true" />
@@ -173,6 +193,13 @@ onBeforeUnmount(() => {
         <span>{{ statusLabel }}</span>
       </div>
     </header>
+
+    <div class="timeline-view__recent">
+      <span role="status">{{ recovering ? 'Recuperando actividad…' : recentMessage || 'Referencias recientes de esta cuenta y pestaña' }}</span>
+      <Button variant="secondary" :disabled="recovering" @click="showRecent">
+        {{ historyStatus === 'idle' ? 'Actualizar historial' : 'Volver a recientes' }}
+      </Button>
+    </div>
 
     <form class="timeline-view__history" @submit.prevent="loadHistory">
       <label for="activity-history-reference">Referencia de seguimiento</label>
@@ -209,7 +236,10 @@ onBeforeUnmount(() => {
         :aria-busy="status === 'loading'"
         @scroll="updateScrollPosition"
       >
-        <div v-if="status === 'loading'" class="timeline-view__state" role="status">
+        <div v-if="recovering && !visibleGroups.length" class="timeline-view__state">
+          <strong>Consultando los eventos de tus publicaciones…</strong>
+        </div>
+        <div v-else-if="status === 'loading'" class="timeline-view__state" role="status">
           <RefreshCw class="timeline-view__spin" :size="20" aria-hidden="true" />
           <strong>Cargando actividad…</strong>
           <span>Conectando con el Gateway.</span>
@@ -221,6 +251,10 @@ onBeforeUnmount(() => {
           <span>Cuando llegue un evento editorial aparecerá aquí.</span>
         </div>
 
+        <div v-else-if="status === 'error'" class="timeline-view__state">
+          <strong>No hay eventos para mostrar</strong>
+          <span>Actualiza el historial o consulta una referencia de seguimiento.</span>
+        </div>
         <div v-else-if="visibleGroups.length === 0" class="timeline-view__state" role="status">
           <CircleDashed :size="20" aria-hidden="true" />
           <strong>Sin coincidencias</strong>
@@ -239,6 +273,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <Button v-if="hasMore && historyStatus === 'idle'" variant="secondary" :loading="recovering" @click="loadRecent(true)">
+        Cargar actividad anterior
+      </Button>
+
       <div v-if="visibleQueuedEvents.length" class="timeline-view__new" aria-live="polite">
         <span>{{ visibleQueuedEvents.length === 1 ? 'Hay 1 actividad nueva' : `Hay ${visibleQueuedEvents.length} actividades nuevas` }}</span>
         <button type="button" @click="applyNewActivity">Ver actividad nueva</button>
@@ -254,6 +292,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.timeline-view__recent {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+}
+.timeline-view__recent span { flex: 1 1 16rem; }
 .timeline-view__history {
   display: grid;
   gap: var(--space-2);

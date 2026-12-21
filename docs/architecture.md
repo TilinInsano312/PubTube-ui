@@ -117,7 +117,22 @@ responde 503, la UI ofrece reintentar. El historial por correlación se consulta
 `GET /api/events/{correlationId}` a través de M4, que filtra por propietario.
 Con filas, el dashboard permite abrir el seguimiento de M3 por `publication_id`
 y desde allí consultar el historial de M2 por `correlationId`. Sin proyección,
-M4 puede responder solo con totales. En ese caso la UI ofrece abrir Publicaciones.
+M4 puede responder solo con totales. Cuando hay resultados y faltan las filas,
+Studio consulta `GET /api/publish` a través del Gateway. Limita la lectura a
+la cuenta activa, valida el propietario y sigue el cursor hasta 50 páginas de
+200 registros, igual que M4. Usa la última versión por publicación, ordena por
+fecha programada descendente y aplica los límites inclusivos UTC a `scheduleAt`.
+Los filtros de fecha de M3 se refieren a `updatedAt`, por lo que no se envían.
+Si el historial falla, los totales de M4 se conservan.
+
+Studio conecta el flujo SSE al entrar, antes de abrir Actividad. Guarda en
+`sessionStorage` hasta 50 referencias UUID por cuenta y pestaña, sin payloads
+ni credenciales. Al abrir Actividad combina esas referencias con las de las
+publicaciones de la cuenta y consulta sus eventos en grupos de diez, con dos
+lecturas simultáneas como máximo. El Gateway vuelve a autorizar cada consulta.
+Los eventos de carga y edición de otras pestañas que no tengan una referencia
+conocida requieren una consulta manual. La UI reconoce los tipos históricos
+y sus variantes con prefijo `m1.` o `m3.`.
 
 Las funciones `*.api.ts` no deben contener componentes ni estado visual, ni
 inventar rutas, payloads o respuestas. `useDashboardCounts` traduce la

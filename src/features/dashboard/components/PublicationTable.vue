@@ -73,7 +73,6 @@ function emptyDescription(): string {
   <section class="publication-table" :aria-labelledby="titleId">
     <div class="publication-table__heading">
       <div>
-        <p class="publication-table__eyebrow">Publicaciones</p>
         <h2 :id="titleId" class="publication-table__title">
           Detalle de publicaciones
         </h2>
@@ -161,14 +160,6 @@ function emptyDescription(): string {
   padding: var(--space-5) var(--space-5) var(--space-4);
 }
 
-.publication-table__eyebrow {
-  color: var(--color-action-primary);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-bold);
-  margin: 0;
-  text-transform: uppercase;
-}
-
 .publication-table__title {
   color: var(--color-text-primary);
   font-size: var(--font-size-heading-2);
@@ -236,10 +227,17 @@ tbody tr:last-child td {
 }
 
 .publication-table__caption {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  padding: var(--space-4) var(--space-5) 0;
-  text-align: left;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.publication-table__content-label {
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono);
 }
 
 .publication-table__content-label,

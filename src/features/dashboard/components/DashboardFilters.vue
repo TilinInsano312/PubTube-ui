@@ -29,9 +29,8 @@ const emit = defineEmits<{
   <section class="dashboard-filters" aria-labelledby="dashboard-filters-title">
     <div class="dashboard-filters__heading">
       <div>
-        <p class="dashboard-filters__eyebrow">Período</p>
         <h2 id="dashboard-filters-title" class="dashboard-filters__title">
-          Filtra las publicaciones por fecha
+          Fecha programada (UTC)
         </h2>
       </div>
 
@@ -84,14 +83,6 @@ const emit = defineEmits<{
   justify-content: space-between;
 }
 
-.dashboard-filters__eyebrow {
-  color: var(--color-action-primary);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-bold);
-  margin: 0;
-  text-transform: uppercase;
-}
-
 .dashboard-filters__title {
   color: var(--color-text-primary);
   font-size: var(--font-size-heading-3);
@@ -110,6 +101,17 @@ const emit = defineEmits<{
 
 .dashboard-filters__controls :deep(.ui-button) {
   min-width: var(--space-16);
+}
+
+@media (min-width: 900px) {
+  .dashboard-filters {
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+    padding: var(--space-4);
+  }
+  .dashboard-filters__heading { align-items: center; }
+  .dashboard-filters__controls { flex: 1; margin: 0; }
 }
 
 @media (max-width: 899px) {

@@ -15,13 +15,14 @@ describe('navegación de PubTube Studio', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Sin conexión')))
     const wrapper = mount(StudioWorkspace, {
       global: { stubs: { LibraryScreen: true } },
+      attachTo: document.body,
       slots: { activity: '<span data-test="activity">Actividad</span>' },
     })
     const panel = wrapper.get('[aria-label="Dashboard"]')
     const rail = wrapper.get('.navigation-rail').element
     expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Biblioteca')
     expect(request).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-test="activity"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="activity"]').isVisible()).toBe(false)
     await wrapper.get('[aria-label="Publicaciones"]').trigger('click')
     expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('Publicaciones')
     await panel.trigger('click')

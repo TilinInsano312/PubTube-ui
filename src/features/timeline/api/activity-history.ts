@@ -5,6 +5,32 @@ import { readActivityEnvelope } from './activity-envelope'
 
 export const correlationUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
+// Solo referencias de la pestaña. El Gateway vuelve a autorizar cada lectura.
+function referenceKey(accountId: string) {
+  return `pubtube.activity.${accountId}`
+}
+
+export function rememberedReferences(accountId: string): string[] {
+  try {
+    const values: unknown = JSON.parse(sessionStorage.getItem(referenceKey(accountId)) ?? '[]')
+    return Array.isArray(values)
+      ? values.filter(id => typeof id === 'string' && correlationUuid.test(id)).slice(0, 50)
+      : []
+  } catch {
+    return []
+  }
+}
+
+export function rememberReference(accountId: string, reference: string) {
+  if (!correlationUuid.test(reference)) return
+  const ids = new Set([reference.toLowerCase(), ...rememberedReferences(accountId)])
+  try {
+    sessionStorage.setItem(referenceKey(accountId), JSON.stringify([...ids].slice(0, 50)))
+  } catch {
+    // El flujo en directo funciona también sin almacenamiento del navegador.
+  }
+}
+
 export async function fetchActivityHistory(reference: string, signal: AbortSignal): Promise<ActivityEnvelope[]> {
   const { withSession } = useSession()
   try {

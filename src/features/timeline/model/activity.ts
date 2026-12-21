@@ -274,7 +274,11 @@ export function getActivityLabel(type: string): string {
 }
 
 export function projectActivityEvents(events: ActivityEnvelope[]): TimelineProjection {
-  const deduplicated = deduplicateEvents(events)
+  // Las versiones recientes de M1 y M3 incluyen el módulo en el tipo AMQP.
+  const deduplicated = deduplicateEvents(events.map(event => {
+    const type = event.type.replace(/^m1\.(?=video\.|metadata\.)|^m3\.(?=publish\.)/, '')
+    return isEditorialActivityType(type) ? { ...event, type } : event
+  }))
   const editorialEvents = deduplicated.events.filter((event) => event.type !== 'notify.team')
   const titles = buildTitleIndex(editorialEvents)
   const projectedEvents = editorialEvents.map((event) => projectEvent(event, titles))

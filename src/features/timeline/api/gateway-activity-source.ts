@@ -2,6 +2,7 @@ import { createParser } from 'eventsource-parser'
 import { ApiError, apiFetch } from '../../../shared/api/http'
 import { useSession } from '../../session/useSession'
 import type { ActivityEnvelope } from '../model/activity'
+import { rememberReference } from './activity-history'
 import { readActivityEnvelope } from './activity-envelope'
 import type { ActivitySource } from './activity-source'
 
@@ -19,11 +20,12 @@ async function open(cursor: string, signal: AbortSignal) {
 }
 
 export function createGatewayActivitySource(): ActivitySource {
-  const { withSession } = useSession()
+  const { session, withSession } = useSession()
   // El cursor pertenece exclusivamente a esta vista y no se persiste entre cuentas.
   let cursor = ''
   return {
     subscribe(observer) {
+      const accountId = session.account?.id
       const controller = new AbortController()
       const { signal } = controller
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -41,6 +43,8 @@ export function createGatewayActivitySource(): ActivitySource {
               let item: ActivityEnvelope | null
               try { item = readActivityEnvelope(JSON.parse(data)) } catch { return }
               if (!item || item.id !== id || item.type !== event) return
+              if (signal.aborted || session.account?.id !== accountId) return
+              if (accountId) rememberReference(accountId, item.correlationId)
               observer.onEvents([item])
               cursor = item.id
             },
