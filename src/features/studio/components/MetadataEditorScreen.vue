@@ -22,6 +22,7 @@ import {
   updateMetadata,
   uploadThumbnail,
   type ContentMetadata,
+  type MetadataPayload,
   type VideoStatus,
   type VideoVisibility,
 } from '../api/content.api'
@@ -50,6 +51,7 @@ const visibility = ref<VideoVisibility>('public')
 const history = ref<ContentMetadata[]>([])
 const expandedVersions = ref<Record<number, boolean>>({})
 const currentVersion = ref<number | null>(null)
+const savedMetadata = ref<MetadataPayload | null>(null)
 const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
@@ -77,6 +79,21 @@ const isHistoricalVersion = computed(
 const editable = computed(() => matchesLoaded.value && !busy.value && !isHistoricalVersion.value)
 const titleValid = computed(() => title.value.trim().length > 0 && title.value.length <= 100)
 const descriptionValid = computed(() => description.value.length <= 5000)
+const hasMetadataChanges = computed(() => {
+  const saved = savedMetadata.value
+  if (!saved) return true
+
+  const descripcionActual = description.value.trim() ? description.value : ''
+  const descripcionGuardada = saved.description.trim() ? saved.description : ''
+
+  return (
+    title.value.trim() !== saved.title.trim() ||
+    descripcionActual !== descripcionGuardada ||
+    visibility.value !== saved.visibility ||
+    tags.value.length !== saved.tags.length ||
+    tags.value.some((tag, index) => tag !== saved.tags[index])
+  )
+})
 const scheduleBlockedReason = computed(() => {
   if (loading.value) return 'Cargando el contenido…'
   if (!matchesLoaded.value) return 'Carga el contenido antes de programarlo.'
@@ -85,7 +102,9 @@ const scheduleBlockedReason = computed(() => {
   if (latestVersion.value === null) return 'Guarda los metadatos antes de programar: YouTube los necesita para publicar.'
   return null
 })
-const canSave = computed(() => editable.value && titleValid.value && descriptionValid.value)
+const canSave = computed(
+  () => editable.value && titleValid.value && descriptionValid.value && hasMetadataChanges.value,
+)
 const canUploadThumbnail = computed(
   () =>
     matchesLoaded.value &&
@@ -118,6 +137,14 @@ function fill(metadata: ContentMetadata | null): void {
   tags.value = [...(metadata?.tags ?? [])]
   visibility.value = metadata?.visibility ?? 'private'
   currentVersion.value = metadata?.version ?? null
+  savedMetadata.value = metadata
+    ? {
+        title: metadata.title,
+        description: metadata.description ?? '',
+        tags: [...(metadata.tags ?? [])],
+        visibility: metadata.visibility,
+      }
+    : null
 }
 
 function toggleExpandedVersion(version: number): void {
@@ -510,6 +537,7 @@ onBeforeUnmount(() => {
               <span v-if="latestVersion">Versión vigente: v{{ latestVersion }}</span>
               <span v-else>Guardar crea una nueva versión de metadatos.</span>
               <small>Guardar cambios actualiza el estado a Listo si estaba en Borrador.</small>
+              <small v-if="savedMetadata && !hasMetadataChanges">No hay cambios para guardar.</small>
             </div>
             <button class="button button-primary" type="submit" :disabled="!canSave">
               {{ saving ? 'Guardando…' : 'Guardar cambios' }}

@@ -148,4 +148,51 @@ describe('US-A2.5 y US-A3: historial de versiones y miniatura del contenido', ()
 
     expect(wrapper.find('[role="alert"]').text()).toContain('No se encontró ningún contenido con ese ID.')
   })
+
+  it('deshabilita guardar y evita el PUT cuando los campos no cambian', async () => {
+    const history = baseHistory()
+    history.currentMetadata!.description = null
+    history.currentMetadata!.tags = null
+    history.history[0].description = null
+    history.history[0].tags = null
+    vi.spyOn(contentApi, 'getContentHistory').mockResolvedValue(history)
+    const save = vi.spyOn(contentApi, 'updateMetadata')
+    const wrapper = mount(MetadataEditorScreen, { props: { initialContentId: CONTENT_ID } })
+    await flushPromises()
+
+    const saveButton = wrapper.get('.form-footer button')
+    expect(saveButton.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('No hay cambios para guardar.')
+
+    await wrapper.get('#video-title').setValue('Título editado')
+    expect(saveButton.attributes('disabled')).toBeUndefined()
+    await wrapper.get('#video-title').setValue('Título vigente v2')
+    expect(saveButton.attributes('disabled')).toBeDefined()
+
+    await wrapper.get('.form-card').trigger('submit')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('permite guardar cuando cambia un campo de metadatos', async () => {
+    const current = baseHistory().currentMetadata!
+    vi.spyOn(contentApi, 'getContentHistory').mockResolvedValue(baseHistory())
+    const save = vi.spyOn(contentApi, 'updateMetadata').mockResolvedValue({
+      status: 200,
+      contentId: CONTENT_ID,
+      metadata: current,
+    })
+    const wrapper = mount(MetadataEditorScreen, { props: { initialContentId: CONTENT_ID } })
+    await flushPromises()
+
+    await wrapper.get('#video-title').setValue('Título actualizado')
+    await wrapper.get('.form-card').trigger('submit')
+    await flushPromises()
+
+    expect(save).toHaveBeenCalledWith(CONTENT_ID, {
+      title: 'Título actualizado',
+      description: 'Descripción v2',
+      tags: ['pubtube', 'v2'],
+      visibility: 'public',
+    })
+  })
 })
